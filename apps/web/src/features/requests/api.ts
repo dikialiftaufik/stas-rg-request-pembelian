@@ -282,6 +282,7 @@ export interface ImportRequestRowPayload {
 
 export interface ImportRequestsPayload {
   researchId: string;
+  ownerId?: string | null;
   sourceName?: string;
   rows: ImportRequestRowPayload[];
 }

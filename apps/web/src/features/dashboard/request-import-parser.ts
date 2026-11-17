@@ -114,6 +114,8 @@ export function parseRawTableRows(rawRows: unknown[][]): ParseImportResult {
   let completedCount = 0;
   let totalAmount = new Decimal(0);
 
+  let isExportedSheetFormat = false;
+
   rawRows.forEach((row, rowIndex) => {
     const rowNum = rowIndex + 1;
     const cells = row.map((c) => (c === null || c === undefined ? '' : String(c).trim()));
@@ -127,45 +129,81 @@ export function parseRawTableRows(rawRows: unknown[][]): ParseImportResult {
       return;
     }
 
-    // Lewati baris header tabel
+    // Deteksi header dari hasil Ekspor Excel ('Pembelian Barang')
+    if (
+      cells[0]?.toUpperCase() === 'BARANG' &&
+      cells[1]?.toUpperCase() === 'PENGAJU' &&
+      cells[2]?.toUpperCase() === 'JENIS RISET'
+    ) {
+      isExportedSheetFormat = true;
+      return;
+    }
+
+    // Lewati baris header tabel format STAS-RG
     if (
       cells.some((c) => {
         const u = c.toUpperCase();
         return u === 'NAMA BARANG' || u === 'NAMA' || u === 'REQUEST' || u === 'PEMBELIAN (DONE)';
       })
     ) {
+      isExportedSheetFormat = false;
       return;
     }
 
-    // Pemetaan kolom:
-    // Sesuai format spreadsheet pengadaan STAS-RG:
-    // Kolom 0: NO
-    // Kolom 1: TANGGAL
-    // Kolom 2: NAMA BARANG
-    // Kolom 3: JUMLAH BARANG
-    // Kolom 4: HARGA SATUAN
-    // Kolom 5: HARGA TOTAL
-    // Kolom 6: HARGA TOTAL INVOICE
-    // Kolom 7: LINK BARANG
-    // Kolom 8: PEMBELIAN (DONE)
-    // Kolom 9: LINK INVOICE
-    let dateStr = parseDateString(cells[1]);
-    let name = cells[2] ?? '';
-    let qtyRaw = cells[3] ?? '';
-    let unitPriceRaw = cells[4] ?? '';
-    let invoiceAmountRaw = cells[6] ?? '';
-    let linkBarang = cells[7] ?? '';
-    let doneRaw = (cells[8] ?? '').toUpperCase();
-    let linkInvoice = cells[9] ?? '';
+    let dateStr: string | null = null;
+    let name = '';
+    let qtyRaw = '';
+    let unitPriceRaw = '';
+    let invoiceAmountRaw = '';
+    let linkBarang = '';
+    let doneRaw = '';
+    let linkInvoice = '';
 
-    // Deteksi jika tabel tidak ada kolom NO di kolom 0 (misal kolom 0 adalah tanggal)
-    if (!dateStr && parseDateString(cells[0])) {
-      dateStr = parseDateString(cells[0]);
-      name = cells[1] ?? '';
-      qtyRaw = cells[2] ?? '';
-      unitPriceRaw = cells[3] ?? '';
-      linkBarang = cells[4] ?? '';
-      doneRaw = (cells[5] ?? '').toUpperCase();
+    if (isExportedSheetFormat) {
+      // Pemetaan kolom dari sheet 'Pembelian Barang' hasil Ekspor:
+      // 0: Barang, 1: Pengaju, 2: Jenis Riset, 3: Jumlah, 4: Harga Satuan (Rp),
+      // 5: Total (Rp), 6: Status, 7: Tanggal Kebutuhan, 8: Satuan, 9: File invoice,
+      // 10: Tautan invoice, 11: Tanggal Pengajuan (WIB), 12: Total invoice (Rp),
+      // 13: Tanggal invoice, 14: Status pengajuan, 15: No. invoice, 16: Tautan barang
+      name = cells[0] ?? '';
+      qtyRaw = cells[3] ?? '';
+      unitPriceRaw = cells[4] ?? '';
+      const statusText = (cells[6] ?? '').toLowerCase();
+      doneRaw = statusText === 'selesai' || statusText === 'completed' ? 'TRUE' : 'FALSE';
+      dateStr = parseDateString(cells[7]) ?? parseDateString(cells[11]);
+      linkInvoice = cells[10] ?? '';
+      invoiceAmountRaw = cells[12] ?? '';
+      linkBarang = cells[16] ?? '';
+    } else {
+      // Pemetaan kolom sesuai format spreadsheet pengadaan STAS-RG:
+      // Kolom 0: NO
+      // Kolom 1: TANGGAL
+      // Kolom 2: NAMA BARANG
+      // Kolom 3: JUMLAH BARANG
+      // Kolom 4: HARGA SATUAN
+      // Kolom 5: HARGA TOTAL
+      // Kolom 6: HARGA TOTAL INVOICE
+      // Kolom 7: LINK BARANG
+      // Kolom 8: PEMBELIAN (DONE)
+      // Kolom 9: LINK INVOICE
+      dateStr = parseDateString(cells[1]);
+      name = cells[2] ?? '';
+      qtyRaw = cells[3] ?? '';
+      unitPriceRaw = cells[4] ?? '';
+      invoiceAmountRaw = cells[6] ?? '';
+      linkBarang = cells[7] ?? '';
+      doneRaw = (cells[8] ?? '').toUpperCase();
+      linkInvoice = cells[9] ?? '';
+
+      // Deteksi jika tabel tidak ada kolom NO di kolom 0 (misal kolom 0 adalah tanggal)
+      if (!dateStr && parseDateString(cells[0])) {
+        dateStr = parseDateString(cells[0]);
+        name = cells[1] ?? '';
+        qtyRaw = cells[2] ?? '';
+        unitPriceRaw = cells[3] ?? '';
+        linkBarang = cells[4] ?? '';
+        doneRaw = (cells[5] ?? '').toUpperCase();
+      }
     }
 
     // Jika baris hanya punya flag TRUE/FALSE tanpa barang dan tanpa tanggal, lewati
@@ -317,9 +355,11 @@ export function toImportPayload(
   rows: ParsedImportRow[],
   researchId: string,
   sourceName?: string,
+  ownerId?: string | null,
 ): ImportRequestsPayload {
   return {
     researchId,
+    ...(ownerId !== undefined ? { ownerId } : {}),
     ...(sourceName ? { sourceName } : {}),
     rows: rows
       .filter((r) => r.isValid)

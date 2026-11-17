@@ -949,6 +949,30 @@ export class PurchaseRequestsService {
       throw new BadRequestException('Jenis riset tujuan tidak ditemukan. Tambahkan riset terlebih dahulu.');
     }
 
+    let resolvedOwnerId: string | null = null;
+    if (dto.ownerId) {
+      const assignedOwner = await this.prisma.user.findFirst({
+        where: {
+          id: dto.ownerId,
+          role: 'pengaju',
+          researchAssignments: { some: { researchId: research.id } },
+        },
+        select: { id: true },
+      });
+      resolvedOwnerId = assignedOwner?.id ?? null;
+    }
+    if (!resolvedOwnerId) {
+      const assignment = await this.prisma.userResearchAssignment.findFirst({
+        where: {
+          researchId: research.id,
+          user: { role: 'pengaju' },
+        },
+        orderBy: [{ user: { isActive: 'desc' } }, { assignedAt: 'asc' }],
+        select: { userId: true },
+      });
+      resolvedOwnerId = assignment?.userId ?? null;
+    }
+
     const sourceLabel = dto.sourceName ? `Diimpor dari ${dto.sourceName}.` : 'Diimpor dari data historis.';
 
     let importTotal = ZERO_DECIMAL;
@@ -974,7 +998,7 @@ export class PurchaseRequestsService {
         for (const { row, unitPrice, total, createdAt, notes } of rows) {
           await tx.purchaseRequest.create({
             data: {
-              ownerId: null,
+              ownerId: resolvedOwnerId,
               researchId: research.id,
               item: row.item,
               quantity: row.quantity,

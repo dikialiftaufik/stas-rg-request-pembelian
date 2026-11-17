@@ -17,6 +17,10 @@ export function configureApp(app: INestApplication): void {
     expressApp.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   }
   app.use(cookieParser());
+  app.use((req: { method: string; originalUrl?: string; url: string }, _res: unknown, next: () => void) => {
+    console.log(`[HTTP REQ] ${req.method} ${req.originalUrl ?? req.url}`);
+    next();
+  });
   app.enableCors({
     origin: corsOrigins,
     credentials: true,

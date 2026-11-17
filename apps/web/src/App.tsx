@@ -1,4 +1,5 @@
 import { RequestImportPage } from './features/dashboard/request-import';
+import { RequestExportPage } from './features/dashboard/request-export';
 import { ReplacementPage } from './features/dashboard/replacement';
 import logoUrl from '../../../assets/img/logo-stas-rg.png';
 import { Link, Outlet, Route, Routes, Navigate, useLocation } from 'react-router';
@@ -94,6 +95,7 @@ export function App() {
           <Route path="/requests" element={<RequestsPage />} />
           <Route path="/requests/new" element={<RequestRecordPage mode="new" />} />
           <Route path="/requests/import" element={<RequestImportPage />} />
+          <Route path="/requests/export" element={<RequestExportPage />} />
           <Route path="/requests/rab" element={<RequestsPage />} />
           <Route path="/requests/rab/import" element={<RabRecordPage importing />} />
           <Route path="/requests/rab/:rabId" element={<RabRecordPage />} />

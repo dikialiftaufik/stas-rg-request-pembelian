@@ -276,12 +276,17 @@ export function removeRequestFromStore(id: string) {
     true,
   );
 }
-export function loginDemo(email: string, password: string) {
-  const account = demoAccounts.find(
-    (item) => item.email === email.trim().toLowerCase() && item.password === password,
-  );
+export function loginDemo(identifierOrEmail: string, password: string) {
+  const normalized = identifierOrEmail.trim().toLowerCase();
+  const snapshot = getSnapshot();
+  const account = demoAccounts.find((item) => {
+    if (item.password !== password) return false;
+    if (item.email === normalized) return true;
+    const user = snapshot.users.find((u) => u.id === item.id);
+    return user?.identifier.toLowerCase() === normalized;
+  });
   if (!account) return false;
-  publish({ ...getSnapshot(), accountId: account.id, adminNoticeSeen: false });
+  publish({ ...snapshot, accountId: account.id, adminNoticeSeen: false });
   return true;
 }
 export function logoutDemo() {
@@ -970,6 +975,11 @@ export function importRequestsToStore(payload: ImportRequestsPayload): ImportReq
     throw new Error('Jenis riset tujuan tidak ditemukan. Tambahkan jenis riset terlebih dahulu.');
   }
 
+  const representative = data.users.find(
+    (user) => user.role === 'pengaju' && user.researchIds.includes(payload.researchId),
+  );
+  const resolvedOwnerId = payload.ownerId !== undefined ? payload.ownerId : (representative?.id ?? null);
+
   const sourceLabel = payload.sourceName ? `Diimpor dari ${payload.sourceName}.` : 'Diimpor dari data historis.';
   let importTotal = new Decimal(0);
   let completedCount = 0;
@@ -985,7 +995,7 @@ export function importRequestsToStore(payload: ImportRequestsPayload): ImportReq
 
     const request: DemoRequest = {
       id,
-      ownerId: null,
+      ownerId: resolvedOwnerId,
       researchId: payload.researchId,
       item: row.item,
       unit: 'unit',

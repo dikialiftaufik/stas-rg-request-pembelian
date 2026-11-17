@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { importRequestsToStore, getSnapshot, loginDemo, saveResearch } from '../demo/store';
+import {
+  importRequestsToStore,
+  getSnapshot,
+  loginDemo,
+  saveResearch,
+  saveUser,
+} from '../demo/store';
 
 describe('importRequestsToStore', () => {
-  it('imports requests into demo store for Admin without error', () => {
+  it('imports requests into demo store for Admin and auto-generates Pengaju from researchId', () => {
     // Login as admin
     expect(loginDemo('admin@gmail.com', 'admin123')).toBe(true);
 
@@ -10,6 +16,14 @@ describe('importRequestsToStore', () => {
       name: 'Riset PLTS Surya',
       description: 'Pengembangan PLTS Mandiri',
       allocated: '100000000',
+    });
+
+    const pengajuId = saveUser({
+      name: 'Pengaju PLTS',
+      identifier: '1202220099',
+      email: 'plts@stas-rg.ac.id',
+      role: 'pengaju',
+      researchIds: [researchId],
     });
 
     const snapshotBefore = getSnapshot();
@@ -52,10 +66,10 @@ describe('importRequestsToStore', () => {
     const imported1 = snapshotAfter.requests[0]!;
     const imported2 = snapshotAfter.requests[1]!;
 
-    expect(imported1.ownerId).toBe(null);
+    expect(imported1.ownerId).toBe(pengajuId);
     expect(imported1.researchId).toBe(researchId);
     expect(imported1.status).toBe('completed');
-    expect(imported2.ownerId).toBe(null);
+    expect(imported2.ownerId).toBe(pengajuId);
     expect(imported2.status).toBe('pending_review');
   });
 });

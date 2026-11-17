@@ -165,6 +165,7 @@ export const importPurchaseRequestsSchema = z.strictObject({
     .string({ error: 'Pilih jenis riset tujuan.' })
     .trim()
     .min(1, 'Pilih jenis riset tujuan.'),
+  ownerId: z.string().trim().min(1).nullable().optional(),
   sourceName: z.string().trim().max(250).optional().default(''),
   rows: z
     .array(importRowSchema)

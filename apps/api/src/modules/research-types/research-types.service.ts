@@ -85,8 +85,9 @@ export class ResearchTypesService {
   }
 
   async findOne(id: string): Promise<ResearchTypeItem> {
+    const cleanId = id.trim().replace(/^[:'"]+|['"]+$/g, '');
     const record = await this.prisma.researchType.findUnique({
-      where: { id },
+      where: { id: cleanId },
     });
 
     if (!record) {

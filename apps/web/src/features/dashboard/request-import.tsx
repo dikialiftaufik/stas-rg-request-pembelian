@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import Decimal from 'decimal.js';
 import {
@@ -13,8 +13,14 @@ import { ThemedSelect } from '@/components/ui/themed-select';
 import { FieldGroup } from '@/components/ui/field';
 import { useDemo } from '../demo/use-demo';
 import { formatMoney, researchUsed } from '../demo/model';
-import { importRequestsToStore } from '../demo/store';
+import {
+  importRequestsToStore,
+  syncResearchTypesFromServer,
+  syncUsersFromServer,
+} from '../demo/store';
 import { importRequestsApi } from '../requests/api';
+import { fetchResearchTypesApi } from '../research-types/api';
+import { fetchUsersApi } from '../users/api';
 import { Field, Pagination, StatusBadge } from './shared';
 import { RecordPage, RecordCard } from './record-page';
 import { useUnsavedChanges, useRecordNavigation } from './record-navigation';
@@ -37,7 +43,28 @@ export function RequestImporter({
   const queryClient = useQueryClient();
   const { back } = useRecordNavigation('/requests');
 
-  const [researchId, setResearchId] = useState(data.research[0]?.id ?? '');
+  const researchQuery = useQuery({
+    queryKey: ['research-types'],
+    queryFn: () => fetchResearchTypesApi(),
+  });
+  const usersQuery = useQuery({
+    queryKey: ['users'],
+    queryFn: () => fetchUsersApi(),
+  });
+
+  useEffect(() => {
+    if (researchQuery.data) {
+      syncResearchTypesFromServer(researchQuery.data.data);
+    }
+  }, [researchQuery.data]);
+
+  useEffect(() => {
+    if (usersQuery.data) {
+      syncUsersFromServer(usersQuery.data.data);
+    }
+  }, [usersQuery.data]);
+
+  const [researchId, setResearchId] = useState('');
   const [sourceName, setSourceName] = useState('');
   const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
   const [rawText, setRawText] = useState('');
@@ -58,6 +85,12 @@ export function RequestImporter({
   );
 
   const selectedResearch = data.research.find((r) => r.id === researchId);
+
+  // Otomatis mendeteksi Pengaju berdasarkan riset yang dipilih
+  const assignedApplicants = researchId
+    ? data.users.filter((u) => u.role === 'pengaju' && u.researchIds.includes(researchId))
+    : [];
+  const autoOwner = assignedApplicants[0] ?? null;
 
   // Hitung simulasi alokasi dana jika diimpor
   const currentUsed = selectedResearch ? researchUsed(data, selectedResearch.id) : new Decimal(0);
@@ -146,7 +179,12 @@ export function RequestImporter({
     setSaving(true);
     setError('');
 
-    const payload = toImportPayload(parseResult.validRows, researchId, sourceName);
+    const payload = toImportPayload(
+      parseResult.validRows,
+      researchId,
+      sourceName,
+      autoOwner?.id ?? null,
+    );
 
     try {
       // 1. Simpan ke database via API backend jika terhubung
@@ -238,6 +276,9 @@ export function RequestImporter({
                   Alokasi Riset: {selectedResearch.name}
                 </p>
                 <p className="text-[var(--ui-muted)]">
+                  Pengaju: {autoOwner ? `${autoOwner.name} (${autoOwner.identifier})` : 'Belum ada Pengaju'}
+                </p>
+                <p className="text-[var(--ui-muted)]">
                   Alokasi: {formatMoney(selectedResearch.allocated)}
                 </p>
                 <p className="text-[var(--ui-muted)]">
@@ -257,15 +298,15 @@ export function RequestImporter({
     >
       <RecordCard title="1. Konfigurasi & Sumber Data">
         <p className={styles.dialogDescription}>
-          Pilih riset tujuan, unggah berkas CSV/Excel atau tempel teks data. Data yang diimpor akan
-          langsung muncul di daftar Pembelian Barang dan grafik Dashboard Admin.
+          Pilih jenis riset terlebih dahulu untuk meng-generate Pengaju secara otomatis, lalu unggah
+          berkas CSV/Excel atau tempel teks data.
         </p>
 
         <FieldGroup className={styles.formGrid}>
           <Field
             id="import-research"
             label="Riset Tujuan"
-            hint="Data akan dicatat di bawah alokasi riset yang dipilih."
+            hint="Pilih jenis riset untuk menentukan alokasi dan Pengaju secara otomatis."
           >
             {data.research.length > 0 ? (
               <ThemedSelect
@@ -273,7 +314,10 @@ export function RequestImporter({
                 value={researchId}
                 onValueChange={setResearchId}
                 disabled={saving}
-                options={data.research.map((item) => ({ value: item.id, label: item.name }))}
+                options={[
+                  { value: '', label: 'Pilih jenis riset…' },
+                  ...data.research.map((item) => ({ value: item.id, label: item.name })),
+                ]}
               />
             ) : (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
@@ -286,26 +330,65 @@ export function RequestImporter({
             )}
           </Field>
 
-          <Field id="import-source-name" label="Label Sumber (Opsional)" hint="Contoh: Pengadaan Panel PLTS Sept 2026">
+          <Field
+            id="import-owner"
+            label="Pengaju (Otomatis)"
+            hint="Otomatis ter-generate berdasarkan perwakilan dari jenis riset yang dipilih."
+          >
             <input
-              id="import-source-name"
-              placeholder="Nama sumber data…"
-              value={sourceName}
-              disabled={saving}
-              onInput={(e) => setSourceName(e.currentTarget.value)}
+              id="import-owner"
+              value={
+                !researchId
+                  ? 'Pilih jenis riset terlebih dahulu…'
+                  : autoOwner
+                    ? `${autoOwner.name} (${autoOwner.identifier})`
+                    : 'Belum ada akun Pengaju untuk riset ini'
+              }
+              readOnly
+              disabled
+              className="bg-slate-100 text-slate-700 cursor-not-allowed"
             />
           </Field>
+
+          <div className={styles.fullField}>
+            <Field id="import-source-name" label="Label Sumber (Opsional)" hint="Contoh: Pengadaan Panel PLTS Sept 2026">
+              <input
+                id="import-source-name"
+                placeholder="Nama sumber data…"
+                value={sourceName}
+                disabled={saving || !researchId}
+                onInput={(e) => setSourceName(e.currentTarget.value)}
+              />
+            </Field>
+          </div>
         </FieldGroup>
 
+        {researchId && !autoOwner && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-800">
+            <ExclamationTriangleIcon className="w-4 h-4 inline mr-1.5 text-amber-600" />
+            Riset <strong>{selectedResearch?.name}</strong> belum memiliki akun perwakilan Pengaju.{' '}
+            <Link to="/users/new" className="font-semibold underline">
+              Atur Pengaju di Manajemen Pengguna
+            </Link>{' '}
+            agar data yang diimpor memiliki nama Pengaju.
+          </div>
+        )}
+
         <div className="mt-6">
+          {!researchId && (
+            <p className="text-xs text-amber-700 bg-amber-50/80 border border-amber-200 rounded px-3 py-2 mb-4">
+              Silakan pilih <strong>Riset Tujuan</strong> terlebih dahulu sebelum mengunggah berkas atau menempelkan teks CSV.
+            </p>
+          )}
           <div className="flex gap-2 border-b border-[var(--ui-border)] pb-2 mb-4">
             <button
               type="button"
+              disabled={!researchId || saving}
               className={`px-3 py-1.5 text-sm font-medium rounded ${
                 inputMode === 'file'
                   ? 'bg-[var(--ui-primary)] text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
+              } disabled:opacity-50 disabled:cursor-not-allowed`}
               onClick={() => setInputMode('file')}
             >
               <ArrowUpTrayIcon className="w-4 h-4 inline mr-1.5" />
@@ -313,11 +396,12 @@ export function RequestImporter({
             </button>
             <button
               type="button"
+              disabled={!researchId || saving}
               className={`px-3 py-1.5 text-sm font-medium rounded ${
                 inputMode === 'paste'
                   ? 'bg-[var(--ui-primary)] text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
+              } disabled:opacity-50 disabled:cursor-not-allowed`}
               onClick={() => setInputMode('paste')}
             >
               <ClipboardDocumentCheckIcon className="w-4 h-4 inline mr-1.5" />
@@ -335,7 +419,7 @@ export function RequestImporter({
                 id="import-file"
                 type="file"
                 accept=".csv,.xlsx,.txt"
-                disabled={saving || reading}
+                disabled={!researchId || saving || reading}
                 onInput={(e) => void handleFileSelected(e.currentTarget.files?.[0])}
               />
             </Field>
@@ -352,14 +436,14 @@ export function RequestImporter({
                   className="font-mono text-xs w-full p-2.5 border rounded border-[var(--ui-border)] bg-slate-50 focus:bg-white"
                   placeholder="NO;TANGGAL;NAMA BARANG;JUMLAH BARANG;HARGA SATUAN;HARGA TOTAL;HARGA TOTAL INVOICE;LINK;PEMBELIAN (DONE);LINK INVOICE&#10;1;03/09/2026;Panel Surya 250WP;1;Rp1.336.200;Rp1.336.200;Rp1.460.700;https://tokopedia.com/...;TRUE;Invoice..."
                   value={rawText}
-                  disabled={saving || reading}
+                  disabled={!researchId || saving || reading}
                   onInput={(e) => setRawText(e.currentTarget.value)}
                 />
               </Field>
               <button
                 type="button"
                 className={styles.secondaryButton}
-                disabled={!rawText.trim() || reading || saving}
+                disabled={!researchId || !rawText.trim() || reading || saving}
                 onClick={() => void handleParseText()}
               >
                 {reading ? 'Menganalisis…' : 'Proses & Pratinjau Teks'}

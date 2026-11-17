@@ -206,6 +206,14 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   <ArrowUpTrayIcon aria-hidden="true" />
                   Impor data
                 </Link>
+                <Link
+                  className={styles.secondaryButton}
+                  to={link(`/requests/export${research ? `?research=${research}` : ''}`)}
+                  onClick={rememberScroll}
+                >
+                  <ArrowDownTrayIcon aria-hidden="true" />
+                  Ekspor data
+                </Link>
                 <button
                   type="button"
                   className={styles.primaryButton}

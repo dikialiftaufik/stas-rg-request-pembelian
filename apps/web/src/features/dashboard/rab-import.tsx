@@ -7,8 +7,8 @@ import { useDemo } from '../demo/use-demo';
 import { importRab } from '../demo/store';
 import { rabItemInputSchema, formatMoney, requestTotal } from '../demo/model';
 import type { RabItemInput } from '../demo/model';
-import { inferMapping, mappedItems, parseRabInWorker, fields } from '../demo/rab-parser';
-import type { ColumnMapping, RabField, RawSheet } from '../demo/rab-parser';
+import { inferMapping, mapRabRows, parseRabInWorker, fields } from '../demo/rab-parser';
+import type { ColumnMapping, RabField, RawCell, RawSheet } from '../demo/rab-parser';
 import { validateFile } from '../demo/file-validation';
 import { Field, Pagination } from './shared';
 import { RecordPage, RecordCard } from './record-page';
@@ -19,11 +19,26 @@ import styles from './dashboard.module.css';
 type DraftRow = { id: string; values: RabItemInput };
 const fieldLabels = new Map<RabField, string>([
   ['name', 'Nama barang'],
-  ['quantity', 'Jumlah'],
+  ['quantity', 'Jumlah / volume'],
+  ['frequency', 'Frekuensi (opsional, pengali jumlah)'],
   ['unit', 'Satuan'],
   ['unitPrice', 'Harga satuan'],
   ['notes', 'Keterangan'],
 ]);
+/** Contoh isi kolom dari baris pertama yang tampak seperti barang (memiliki minimal dua angka). */
+function sampleRow(sheet: RawSheet): RawCell[] {
+  return (
+    sheet.rows.find((row) => row.filter((cell) => typeof cell === 'number').length >= 2) ??
+    sheet.rows[0] ??
+    []
+  );
+}
+function columnLabel(header: string, index: number, sample: RawCell[]) {
+  const title = header.length > 48 ? `${header.slice(0, 47)}…` : header;
+  const value = String(sample.at(index) ?? '').trim();
+  const example = value.length > 32 ? `${value.slice(0, 31)}…` : value;
+  return `${index + 1}. ${title}${example ? ` — contoh: ${example}` : ''}`;
+}
 const blank = (): DraftRow => ({
   id: crypto.randomUUID(),
   values: { name: '', quantity: 1, unit: 'unit', unitPrice: '', notes: '' },
@@ -47,6 +62,7 @@ export function RabImporter({
   const [locale, setLocale] = useState<'id' | 'standard'>('id');
   const [stage, setStage] = useState<'file' | 'mapping' | 'review'>('file');
   const [rows, setRows] = useState<DraftRow[]>([]);
+  const [skipped, setSkipped] = useState(0);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -71,6 +87,7 @@ export function RabImporter({
     setFile(null);
     setPdf(null);
     setRows([]);
+    setSkipped(0);
     setSheets([]);
     setStage('file');
     if (!next) return;
@@ -88,7 +105,7 @@ export function RabImporter({
           throw new Error('Tidak ada worksheet berisi barang. Gunakan template RAB.');
         setSheets(parsed);
         setSheetIndex('0');
-        setMapping(inferMapping(parsed[0]?.headers ?? []));
+        setMapping(inferMapping(parsed[0]?.headers ?? [], parsed[0]?.rows));
         setLocale(next.name.toLowerCase().endsWith('.xlsx') ? 'standard' : 'id');
         setStage('mapping');
       }
@@ -202,11 +219,12 @@ export function RabImporter({
                   value={sheetIndex}
                   onValueChange={(value) => {
                     setSheetIndex(value);
-                    setMapping(inferMapping(sheets.at(Number(value))?.headers ?? []));
+                    const next = sheets.at(Number(value));
+                    setMapping(inferMapping(next?.headers ?? [], next?.rows));
                   }}
                   options={sheets.map((item, index) => ({
                     value: String(index),
-                    label: `${item.name} (${item.rows.length} barang)`,
+                    label: `${item.name} (${item.rows.length} baris)`,
                   }))}
                 />
               </Field>
@@ -239,7 +257,7 @@ export function RabImporter({
                       { value: '', label: 'Tidak dipetakan' },
                       ...sheet.headers.map((header, index) => ({
                         value: String(index),
-                        label: `${index + 1}. ${header}`,
+                        label: columnLabel(header, index, sampleRow(sheet)),
                       })),
                     ]}
                   />
@@ -247,7 +265,10 @@ export function RabImporter({
               ))}
             </div>
             <p className={styles.hint}>
-              Nama barang, jumlah, dan harga satuan wajib dipetakan. Formula Excel tidak dijalankan.
+              Judul kolom terdeteksi pada baris {sheet.headerRow ?? 1}. Nama barang, jumlah, dan
+              harga satuan wajib dipetakan. Bila frekuensi dipetakan, jumlah = volume × frekuensi.
+              Baris judul kelompok, subtotal, dan total dilewati otomatis. Formula Excel tidak
+              dijalankan; nilai tersimpan yang digunakan.
             </p>
             <div className={styles.dialogActions}>
               <button
@@ -255,12 +276,20 @@ export function RabImporter({
                 className={styles.primaryButton}
                 onClick={() => {
                   try {
+                    const result = mapRabRows(sheet, mapping, locale);
+                    if (!result.items.length)
+                      throw new Error(
+                        'Tidak ada barang terbaca. Periksa pemetaan kolom jumlah dan harga satuan.',
+                      );
+                    if (result.items.length > 1000)
+                      throw new Error('Maksimal 1.000 barang per impor.');
                     setRows(
-                      mappedItems(sheet, mapping, locale).map((values, index) => ({
+                      result.items.map((values, index) => ({
                         id: `mapped-${index}`,
                         values,
                       })),
                     );
+                    setSkipped(result.skipped);
                     setPage(1);
                     setStage('review');
                     setError('');
@@ -431,6 +460,7 @@ export function RabImporter({
             />
             <p className={styles.hint}>
               Harga koreksi menggunakan angka tanpa pemisah ribuan.{' '}
+              {skipped > 0 && `${skipped} baris judul kelompok, subtotal, atau kosong dilewati. `}
               {invalid ? `${invalid} baris perlu diperbaiki.` : 'Seluruh baris valid.'}
             </p>
           </section>
