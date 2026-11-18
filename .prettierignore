@@ -4,8 +4,14 @@ node_modules/
 **/coverage/
 **/playwright-report/
 **/test-results/
+**/blob-report/
+**/.vite/
+.local/
+*.log
 pnpm-lock.yaml
 visual-references/
 apps/web/public/mockServiceWorker.js
-assets/
 **/prisma/migrations/
+# Historical source documents retain their original formatting.
+docs/archive/
+!docs/archive/README.md

@@ -1,15 +1,31 @@
+# Dependencies and generated build/cache output (all workspaces)
 node_modules/
 dist/
-docs/
 .turbo/
+.vite/
+*.tsbuildinfo
+
+# Test output and temporary logs
 coverage/
 playwright-report/
 test-results/
+blob-report/
+*.log
+
+# Local environment and secrets; sanitized templates stay versioned
 .env
 .env.*
 !.env.example
+!.env.*.example
+!.env.sample
+!.env.template
 *.local
-*.tsbuildinfo
+
+# Machine-specific reports, scratch files, and reference captures
+/.local/
+/visual-references/
+
+# Operating-system files
 Desktop.ini
 desktop.ini
 Thumbs.db

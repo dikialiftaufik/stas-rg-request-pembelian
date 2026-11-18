@@ -1,0 +1,45 @@
+# Rute halaman frontend
+
+URL di bawah adalah halaman React, bukan endpoint JSON. Untuk kontrak HTTP, lihat
+[referensi backend](../backend/URL-ENDPOINTS.md). Dev server berada di
+`http://127.0.0.1:5173`, preview di `http://127.0.0.1:4173`.
+
+| Path                             | Halaman/aksi                                                        |
+| -------------------------------- | ------------------------------------------------------------------- |
+| /                                | Login; sesi backend yang sudah terverifikasi diarahkan ke dashboard |
+| /dashboard                       | Ringkasan dan analitik sesuai peran                                 |
+| /requests                        | Daftar Pembelian Barang                                             |
+| /requests/new                    | Form request baru Pengaju                                           |
+| /requests/import                 | Impor request historis; aksi Admin                                  |
+| /requests/:requestId             | Detail dan proses pembelian                                         |
+| /requests/:requestId/edit        | Editor request Admin                                                |
+| /requests/:requestId/status      | Perubahan tahap Admin                                               |
+| /requests/:requestId/invoice     | Lihat/kelola invoice sesuai peran                                   |
+| /requests/:requestId/replacement | Penawaran Admin atau tinjauan Pengaju                               |
+| /requests/:requestId/delivery    | Redirect kompatibilitas lama                                        |
+| /requests/rab                    | Tab/daftar RAB                                                      |
+| /requests/rab/import             | Impor RAB lokal Admin                                               |
+| /requests/rab/:rabId             | Detail RAB lokal                                                    |
+| /users                           | Manajemen pengguna Admin                                            |
+| /users/new                       | Tambah akun Admin                                                   |
+| /users/:userId                   | Detail akun Admin                                                   |
+| /users/:userId/edit              | Edit akun Admin                                                     |
+| /research-types                  | Jenis Riset Admin                                                   |
+| /research-types/new              | Tambah riset Admin                                                  |
+| /research-types/:researchId      | Detail riset Admin                                                  |
+| /research-types/:researchId/edit | Edit riset Admin                                                    |
+| /profile                         | Profil pengguna                                                     |
+| /notifications                   | Notifikasi pengguna                                                 |
+| /tentang                         | Informasi aplikasi                                                  |
+| Path lain                        | Halaman tidak ditemukan                                             |
+
+SessionGate menjaga halaman dalam shell; AdminGate melindungi kelompok pengguna/riset. Halaman lain memeriksa role/kepemilikan sesuai aksi. Pembatasan browser tidak menggantikan guard API.
+
+State filter/sort/pagination dan rentang tanggal memakai query parameter pada URL. useRecordNavigation mempertahankan konteks kembali ke daftar, dan rute/query lama ditangani legacy-navigation. Query UI tidak otomatis berarti backend menerima parameter filter yang sama; daftar request saat ini mengambil semua record yang terlihat.
+
+## Bukti implementasi
+
+- [App.tsx](../../apps/web/src/App.tsx): deklarasi halaman dan guard.
+- [session-routes.tsx](../../apps/web/src/features/auth/session-routes.tsx): sesi dan batas peran.
+- [record-navigation.tsx](../../apps/web/src/features/dashboard/record-navigation.tsx): konteks navigasi record.
+- [legacy-navigation.ts](../../apps/web/src/features/dashboard/legacy-navigation.ts): kompatibilitas rute/query lama.

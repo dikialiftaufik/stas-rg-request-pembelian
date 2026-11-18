@@ -14,10 +14,11 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "docs:check": "node scripts/docs/check-links.mjs",
     "test:unit": "turbo run test:unit",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "pnpm build && pnpm --filter @stas/web test:e2e",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build"
+    "check": "pnpm format:check && pnpm docs:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build"
   },
   "devDependencies": {
     "turbo": "2.11.10",

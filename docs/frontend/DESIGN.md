@@ -56,6 +56,8 @@ components:
 
 ## Overview
 
+Dokumentasi lengkap, fungsi logo, spesifikasi komponen, dan aturan pemakaian tersedia pada [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md).
+
 Mode Operate: desain membantu pekerjaan Pembelian Barang. Identitas hijau hangat berasal dari logo dan konteks riset STAS-RG. Tampilkan informasi dan aksi sebelum dekorasi.
 
 ## Colors
@@ -121,3 +123,9 @@ Antarmuka Informasi pengiriman dihapus. URL delivery lama mengarah ke detail bar
 Cabang desktop mengikuti tahap asal dengan susunan vertikal pada mobile. Petunjuk menjelaskan posisi, pihak yang perlu bertindak, dan langkah berikutnya. Cabang selesai diringkas, riwayat lengkap tetap tersedia. Status pengajuan menggunakan badge lembut seperti status lain, tanpa panah, menu radio nonmodal, petunjuk klik untuk Admin dan target sentuh 44 px.
 
 Invoice menerima PDF, XLSX, DOCX, PNG, JPEG dan WebP hingga 10 MB. Office diperiksa struktur paketnya, ukuran hasil dekompresi dibatasi, serta makro/sandi ditolak. PDF/gambar dipratinjau; Office disediakan sebagai unduhan melalui aplikasi dokumen, tanpa konversi daring. Admin mengunggah dan Pengaju pemilik mengunduh. Invoice lama tidak ditimpa ketika penawaran disetujui; Admin mendapat petunjuk memeriksa kesesuaian dokumen.
+
+## Tinjauan Pengaju yang mudah ditemukan
+
+Perlu tanggapan Anda ditempatkan di antara KPI dan grafik dengan komposisi Card shadcn: judul, badge jumlah, penjelasan dan baris tugas. Tindakan utama Tinjau penawaran memiliki label aksesibel yang menyertakan nama barang. Desktop meratakan ringkasan dan aksi secara horizontal; mobile menyusunnya vertikal. Penanda pada tabel menggunakan Badge sekunder, terpisah dari status utama pembelian.
+
+Perbandingan penawaran memakai dua panel berdampingan dan satu kolom pada mobile. Label sebelumnya/pengganti, nominal serta selisih menghindari ketergantungan pada warna atau panah saja. Petunjuk pembelian dijeda mendahului perbandingan; alasan Admin mendahului keputusan Pengaju. Tautan dan tombol tetap memiliki target sentuh 44 px, fokus keyboard, serta dukungan pembesaran teks tanpa overflow halaman. Tidak ada popup baru.

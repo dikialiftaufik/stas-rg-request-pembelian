@@ -2,6 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
+> Status integrasi 17 November 2026: backend e9ed457 sudah melayani akun, riset, request, invoice, penawaran dan notifikasi. Istilah demo/local persistence di bagian historis berikut menjelaskan fondasi UI lama; RAB masih lokal, sementara data server disinkronkan ke cache frontend. Lihat [SYSTEM-DESIGN.md](../architecture/SYSTEM-DESIGN.md) dan [SETUP.md](../getting-started/SETUP.md) untuk kondisi operasional terbaru. Login kini wajib melalui backend, cache sesi diverifikasi ulang, dan unit/integration frontend telah diperbaiki; suite E2E warisan dan RAB server tetap pekerjaan lanjutan.
+
 ## Platform
 
 Web, berbahasa Indonesia. Desktop untuk pekerjaan Pembelian Barang dan mobile untuk memantau serta mengajukan kebutuhan.
@@ -12,11 +14,11 @@ Admin meninjau permintaan, mengelola proses pembelian, pengguna, riset, dan eksp
 
 ## Workflows
 
-Login demo sesuai peran. Request melalui persetujuan, pemesanan, pengiriman, penerimaan, dan penyelesaian. Penolakan membutuhkan alasan. Pengaju dapat membatalkan request sendiri yang menunggu persetujuan.
+Login memakai sesi backend sesuai peran. Request melalui persetujuan, pemesanan, pengiriman, penerimaan, dan penyelesaian. Penolakan membutuhkan alasan. Pengaju dapat membatalkan request sendiri yang menunggu persetujuan.
 
 ## Constraints
 
-React, Vite, TypeScript, CSS Modules, Refine, React Hook Form/Zod, Decimal.js, Heroicons, Sonner dan ExcelJS. Identitas logo asli dan font lokal Plus Jakarta Sans dipertahankan. Data serta sesi merupakan simulasi frontend per tab, bukan pengamanan produksi; password tidak disimpan.
+React, Vite, TypeScript, CSS Modules, Refine, React Hook Form/Zod, Decimal.js, Heroicons, Sonner dan ExcelJS. Identitas logo asli dan font lokal Plus Jakarta Sans dipertahankan. Data akun, riset, request, invoice, dan penawaran memakai API PostgreSQL. Snapshot browser adalah cache; RAB masih lokal. Cookie sesi dikelola server dan password tidak disimpan di browser.
 
 ## Confirmed decisions
 
@@ -32,7 +34,7 @@ Status pengajuan merupakan pencatatan administratif tersendiri: Belum diajukan s
 
 No. invoice mengikuti nomor asli dokumen, wajib saat menyimpan atau memperbarui invoice, maksimal 120 karakter. Nilai disimpan sebagai teks agar nol awal tetap utuh. Invoice lama tetap dapat dibaca dengan nomor Belum dilengkapi. Nomor tersedia pada tabel, detail, halaman invoice, dan ekspor Excel.
 
-Invoice dikelola Admin sejak persetujuan, dapat dilihat Pengaju pemilik request dan wajib sebelum Selesai. Format PDF/gambar hingga 10 MB atau tautan HTTP/HTTPS. Blob memakai IndexedDB per tab, metadata memakai snapshot Zod; file baru harus berhasil disimpan sebelum penggantian metadata. Pemeriksaan status setelah operasi async mencegah perubahan stale.
+Invoice dikelola Admin sejak persetujuan, dapat dilihat Pengaju pemilik request dan wajib sebelum Selesai. Format PDF/gambar hingga 10 MB atau tautan HTTP/HTTPS. File invoice disimpan server dan diunduh melalui API berotorisasi; browser dapat menyimpan cache Blob/IndexedDB serta metadata snapshot Zod. File baru harus berhasil disimpan sebelum penggantian metadata. Pemeriksaan status setelah operasi async mencegah perubahan stale.
 
 Tab Pembelian Barang dan RAB menggunakan URL. RAB CSV/XLSX/PDF maksimal 10 MB dan 1.000 barang; worksheet/pemetaan, review dan koreksi mendahului konfirmasi. PDF dipratinjau dan diisi manual tanpa OCR. Versi RAB bersifat tetap untuk request lama, satu versi aktif per riset. Pengaju membaca daftar barang dan membuat request dari barang yang dipilih. Nilai RAB tidak mengubah alokasi.
 
@@ -42,7 +44,7 @@ Dashboard Pengaju menampilkan dua grafik berdampingan: usia request aktif dari y
 
 Form pengajuan menyediakan sumber Manual atau Dari RAB. Mode RAB mewajibkan dropdown dokumen aktif dan barang dari riset perwakilan, lalu mengisi nama, satuan, jumlah dan perkiraan harga. Nama serta satuan mengikuti sumber; jumlah dan perkiraan harga dapat disesuaikan. Lapisan mutasi memeriksa riset akun dan identitas barang RAB. Admin mengelola satu riset per Pengaju melalui dropdown pada profil pengguna.
 
-Katalog demo memuat enam RAB dan barang contoh dengan sumber CSV yang dapat dibuka atau diunduh; label Contoh unggahan Admin membedakannya dari impor nyata dalam demo. Sumber bawaan dihasilkan dari katalog, sedangkan file impor tetap menggunakan IndexedDB. Pembaruan revisi demo hanya mengganti fixture lama yang belum diubah, mempertahankan dokumen impor serta perubahan pengguna, dan menyederhanakan perwakilan lama ke riset pertama. Perubahan penugasan tidak mengubah riset pada request historis yang sudah diedit pengguna.
+**Catatan fixture historis, bukan seed runtime/database:** katalog demo memuat enam RAB dan barang contoh dengan sumber CSV yang dapat dibuka atau diunduh; label Contoh unggahan Admin membedakannya dari impor nyata dalam demo. Sumber bawaan dihasilkan dari katalog, sedangkan file impor tetap menggunakan IndexedDB. Pembaruan revisi demo hanya mengganti fixture lama yang belum diubah, mempertahankan dokumen impor serta perubahan pengguna, dan menyederhanakan perwakilan lama ke riset pertama. Perubahan penugasan tidak mengubah riset pada request historis yang sudah diedit pengguna.
 
 ## Routed workflows
 
@@ -54,7 +56,7 @@ Informasi pengiriman telah digantikan oleh Proses pembelian dengan cabang penawa
 
 ## Local persistence
 
-SessionStorage menyimpan metadata/sesi tanpa password. IndexedDB menyimpan dokumen dengan namespace tab; refresh dan pergantian akun tetap mempertahankan berkas. Sesi baru tidak menampilkan dokumen lama. Ini tidak menggantikan autentikasi server, audit produksi, backup atau penyimpanan dokumen terkelola.
+SessionStorage menyimpan snapshot/cache tanpa password. Sesi harus diverifikasi ke backend. IndexedDB menyimpan RAB lokal dan cache dokumen dengan namespace tab; ini tidak menjamin persistensi lintas perangkat. File invoice utama berada di database server. Rincian kepemilikan data mengacu [arsitektur](../architecture/SYSTEM-DESIGN.md).
 
 ## Proses pembelian dan penawaran pengganti
 
@@ -63,3 +65,11 @@ Antarmuka Informasi pengiriman dihapus. URL delivery lama mengarah ke detail bar
 Cabang desktop mengikuti tahap asal dengan susunan vertikal pada mobile. Petunjuk menjelaskan posisi, pihak yang perlu bertindak, dan langkah berikutnya. Cabang selesai diringkas, riwayat lengkap tetap tersedia. Status pengajuan menggunakan badge lembut seperti status lain, tanpa panah, menu radio nonmodal, petunjuk klik untuk Admin dan target sentuh 44 px.
 
 Invoice menerima PDF, XLSX, DOCX, PNG, JPEG dan WebP hingga 10 MB. Office diperiksa struktur paketnya, ukuran hasil dekompresi dibatasi, serta makro/sandi ditolak. PDF/gambar dipratinjau; Office disediakan sebagai unduhan melalui aplikasi dokumen, tanpa konversi daring. Admin mengunggah dan Pengaju pemilik mengunduh. Invoice lama tidak ditimpa ketika penawaran disetujui; Admin mendapat petunjuk memeriksa kesesuaian dokumen.
+
+## Tindak lanjut penawaran untuk Pengaju
+
+Dashboard Pengaju menampilkan Perlu tanggapan Anda setelah ringkasan dan sebelum grafik. Seluruh request miliknya diperiksa, termasuk yang tidak masuk lima terbaru; maksimal tiga penawaran terbaru ditampilkan dengan jumlah keseluruhan dan akses daftar lengkap jika lebih banyak. Hanya usulan pending terbaru pada barang Disetujui atau Sudah Dipesan yang dihitung. Ditolak berarti Admin perlu bertindak, sedangkan Disetujui mengakhiri tugas Pengaju.
+
+Tabel memberi penanda serta tautan Tinjau penawaran tanpa mengubah status utama pembelian. Filter Penawaran pengganti tersimpan di URL melalui replacement=pending dan mengembalikan pagination ke awal ketika berubah. Notifikasi lokal bertipe replacement menyimpan proposalId; kontrak notifikasi backend belum memuat metadata ini. Pada cache lokal, notifikasi pending membuka tinjauan langsung, sedangkan hasil yang selesai membuka detail. Membaca notifikasi tidak menyelesaikan tugas.
+
+Halaman tinjauan membandingkan tautan, harga satuan, jumlah, total, selisih dan alasan Admin; layar kecil memakai susunan vertikal. Persetujuan dan permintaan alternatif mempertahankan seluruh validasi revisi, kepemilikan, alokasi, dan penyimpanan yang berlaku. **Catatan fixture historis:** satu contoh penawaran Rak Perangkat tersedia saat awal demo; tautan example.com ditandai sebagai contoh, bukan penawaran penjual nyata. Revisi demo 2 hanya menambahkan contoh pada snapshot lama yang belum diedit dan tidak memiliki penawaran, tanpa mengubah nilai pembelian sebelum disetujui.

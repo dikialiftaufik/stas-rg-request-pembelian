@@ -1,3 +1,4 @@
 # Paket bersama
 
-Tempat paket contracts, api-client atau domain yang akan ditambahkan saat kontrak dan kebutuhan bersama sudah disepakati. Belum ada package kosong atau backend dummy yang dibuat.
+Belum ada implementasi paket bersama. Lihat [batas modul](../docs/codebase/STRUCTURE.md)
+dan [panduan kontribusi](../docs/CONTRIBUTING.md) sebelum menambahkan workspace baru.
