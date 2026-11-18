@@ -29,7 +29,19 @@ export interface RequestStatusChangeItem {
   reason: string;
 }
 
+export interface ReplacementCaseItem {
+  id: string;
+  requestId: string;
+  originStatus: 'approved' | 'ordered';
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: 'awaiting_link' | 'awaiting_review' | 'resolved' | 'cancelled';
+  closedAt: string | null;
+}
 export interface RequestReplacementProposalItem {
+  caseId?: string | null;
+  proposedByRole?: UserRole;
   id: string;
   url: string;
   unitPrice: string;
@@ -64,6 +76,9 @@ export interface PurchaseRequestItem {
   revision: number;
   rabDocumentId: string | null;
   rabItemId: string | null;
+  rabSourceItemId?: string | null;
+  purchaseKind?: 'rab' | 'non_rab' | null;
+  replacementCases?: ReplacementCaseItem[];
   invoice: RequestInvoiceItem | null;
   fulfillment: null;
   statusHistory: RequestStatusChangeItem[];
@@ -81,6 +96,9 @@ export interface RequestParticipantItem {
 }
 
 export interface UserNotificationItem {
+  kind?: 'request' | 'replacement';
+  proposalId?: string | null;
+  replacementCaseId?: string | null;
   id: string;
   recipientId: string;
   requestId: string;

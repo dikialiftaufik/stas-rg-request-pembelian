@@ -21,6 +21,7 @@ export function AdminDashboardNotice() {
   }, [user?.role]);
   if (!open || user?.role !== 'admin') return null;
   const notices = adminRequestNotices(data, user);
+  const pendingOnly = notices.every((request) => request.status === 'pending_review');
   const close = () => setOpen(false);
   return (
     <Modal
@@ -32,8 +33,11 @@ export function AdminDashboardNotice() {
       className={styles.requestNotice}
     >
       <p id={descriptionId} className={styles.dialogDescription} data-initial-focus tabIndex={-1}>
-        Ada <strong>{notices.length} request menunggu persetujuan</strong>. Berikut pengajuan
-        terbaru yang perlu Anda tinjau.
+        Ada{' '}
+        <strong>
+          {notices.length} {pendingOnly ? 'request menunggu persetujuan' : 'request perlu ditinjau'}
+        </strong>
+        . Berikut pengajuan terbaru yang perlu Anda tinjau.
       </p>
       <ul className={styles.approvalList}>
         {notices.slice(0, 3).map((request) => (
@@ -51,7 +55,11 @@ export function AdminDashboardNotice() {
         <button type="button" className={styles.secondaryButton} onClick={close}>
           Nanti saja
         </button>
-        <Link className={styles.primaryButton} to="/requests?status=pending_review" onClick={close}>
+        <Link
+          className={styles.primaryButton}
+          to={pendingOnly ? '/requests?status=pending_review' : '/requests?needsReview=1'}
+          onClick={close}
+        >
           Tinjau request <ArrowRightIcon aria-hidden="true" />
         </Link>
       </div>

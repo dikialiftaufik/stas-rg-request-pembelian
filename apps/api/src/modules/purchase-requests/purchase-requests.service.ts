@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { serializable, claimRequest } from './purchase-request-transaction';
 import { Prisma } from '@prisma/client';
 import type { RequestStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -85,6 +86,8 @@ const requestInclude = {
   statusHistory: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
+  rabSourceItem: { select: { id: true, documentId: true } },
+  replacementCases: { orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }] },
   replacements: {
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
@@ -144,7 +147,9 @@ export function toPurchaseRequestItem(record: RequestRecord): PurchaseRequestIte
   const hasInvoice =
     record.invoiceUpdatedAt !== null &&
     record.invoiceUpdatedById !== null &&
-    (record.invoiceFile !== null || record.invoiceUrl.trim().length > 0);
+    (record.invoiceFile !== null ||
+      record.invoiceUrl.trim().length > 0 ||
+      record.invoiceAmount !== null);
 
   return {
     id: record.id,
@@ -162,8 +167,20 @@ export function toPurchaseRequestItem(record: RequestRecord): PurchaseRequestIte
     createdAt: record.createdAt.toISOString(),
     deleted: record.deleted,
     revision: record.revision,
-    rabDocumentId: record.rabDocumentId,
-    rabItemId: record.rabItemId,
+    rabDocumentId: record.rabSourceItem?.documentId ?? record.rabDocumentId,
+    rabItemId: record.rabSourceItem?.id ?? record.rabItemId,
+    rabSourceItemId: record.rabSourceItemId ?? null,
+    purchaseKind: record.purchaseKind ?? null,
+    replacementCases: (record.replacementCases ?? []).map((entry) => ({
+      id: entry.id,
+      requestId: entry.requestId,
+      originStatus: entry.originStatus,
+      reason: entry.reason,
+      requestedBy: entry.requestedById,
+      requestedAt: entry.requestedAt.toISOString(),
+      status: entry.status,
+      closedAt: entry.closedAt?.toISOString() ?? null,
+    })),
     invoice:
       hasInvoice && record.invoiceUpdatedAt && record.invoiceUpdatedById
         ? {
@@ -196,6 +213,8 @@ export function toPurchaseRequestItem(record: RequestRecord): PurchaseRequestIte
     })),
     replacements: record.replacements.map((proposal) => ({
       id: proposal.id,
+      caseId: proposal.caseId ?? null,
+      proposedByRole: proposal.proposedByRole ?? 'admin',
       url: proposal.url,
       unitPrice: formatMoneyDecimal(proposal.unitPrice),
       reason: proposal.reason,
@@ -265,6 +284,9 @@ export class PurchaseRequestsService {
       id: item.id,
       recipientId: item.recipientId,
       requestId: item.requestId,
+      kind: item.kind,
+      proposalId: item.proposalId,
+      replacementCaseId: item.replacementCaseId,
       message: item.message,
       read: item.read,
       createdAt: item.createdAt.toISOString(),
@@ -284,7 +306,10 @@ export class PurchaseRequestsService {
     return toPurchaseRequestItem(await this.getVisibleRequest(id, actor));
   }
 
-  async create(dto: CreatePurchaseRequestDto, actor: AuthenticatedUser): Promise<PurchaseRequestItem> {
+  async create(
+    dto: CreatePurchaseRequestDto,
+    actor: AuthenticatedUser,
+  ): Promise<PurchaseRequestItem> {
     if (actor.role !== 'pengaju') {
       throw new ForbiddenException('Pembuatan request tersedia untuk Pengaju.');
     }
@@ -319,7 +344,21 @@ export class PurchaseRequestsService {
       );
     }
 
-    const created = await this.prisma.$transaction(async (tx) => {
+    const created = await serializable(this.prisma, async (tx) => {
+      let rabSourceItemId: string | null = null;
+      if (dto.sourceMode === 'rab') {
+        const source = await tx.rabItem.findFirst({
+          where: {
+            id: dto.rabItemId ?? '',
+            documentId: dto.rabDocumentId ?? '',
+            document: { researchId: dto.researchId, active: true },
+          },
+        });
+        if (!source)
+          throw new BadRequestException('Sumber RAB tidak aktif atau tidak sesuai riset.');
+        rabSourceItemId = source.id;
+      } else if (dto.rabDocumentId || dto.rabItemId)
+        throw new BadRequestException('Pengajuan manual tidak menggunakan referensi RAB.');
       const request = await tx.purchaseRequest.create({
         data: {
           ownerId: actor.id,
@@ -331,6 +370,8 @@ export class PurchaseRequestsService {
           requiredDate: dto.requiredDate,
           url: dto.url,
           notes: dto.notes,
+          purchaseKind: dto.sourceMode === 'rab' ? 'rab' : 'non_rab',
+          rabSourceItemId,
           rabDocumentId: dto.rabDocumentId,
           rabItemId: dto.rabItemId,
         },
@@ -367,10 +408,19 @@ export class PurchaseRequestsService {
     const existing = await this.getVisibleRequest(id, actor);
     this.ensureRevision(existing.revision, dto.expectedRevision);
 
-    if (isReplacementBlocked(existing.replacements)) {
+    if (
+      (existing.replacementCases ?? []).some((c) =>
+        ['awaiting_link', 'awaiting_review'].includes(c.status),
+      ) ||
+      isReplacementBlocked(existing.replacements)
+    ) {
       throw new ConflictException('Tuntaskan penawaran pengganti sebelum mengedit barang.');
     }
 
+    if (['cancelled', 'rejected', 'completed'].includes(existing.status))
+      throw new BadRequestException('Request dengan status akhir tidak dapat diedit.');
+    if (existing.purchaseKind === 'rab' && dto.researchId !== existing.researchId)
+      throw new BadRequestException('Riset sumber RAB tidak dapat dipindahkan.');
     const nextPrice = new Prisma.Decimal(dto.unitPrice);
     if (
       existing.status !== 'pending_review' &&
@@ -381,7 +431,10 @@ export class PurchaseRequestsService {
       );
     }
 
-    if (dto.requiredDate !== existing.requiredDate && !validateRequiredDateRange(dto.requiredDate)) {
+    if (
+      dto.requiredDate !== existing.requiredDate &&
+      !validateRequiredDateRange(dto.requiredDate)
+    ) {
       throw new BadRequestException(
         'Tanggal kebutuhan harus H-3 hari kerja sampai maksimal 180 hari ke depan.',
       );
@@ -403,7 +456,20 @@ export class PurchaseRequestsService {
       );
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const updated = await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
+      if (COMMITTED_REQUEST_STATUSES.includes(existing.status)) {
+        const currentResearch = await tx.researchType.findUniqueOrThrow({
+          where: { id: dto.researchId },
+        });
+        await this.ensureBudgetFits(
+          dto.researchId,
+          currentResearch.allocated,
+          id,
+          nextPrice.times(dto.quantity),
+          tx,
+        );
+      }
       const saved = await tx.purchaseRequest.update({
         where: { id },
         data: {
@@ -422,13 +488,14 @@ export class PurchaseRequestsService {
         include: requestInclude,
       });
 
-      if (existing.ownerId) await tx.userNotification.create({
-        data: {
-          recipientId: existing.ownerId,
-          requestId: existing.id,
-          message: `${saved.item} diperbarui oleh Admin.`,
-        },
-      });
+      if (existing.ownerId)
+        await tx.userNotification.create({
+          data: {
+            recipientId: existing.ownerId,
+            requestId: existing.id,
+            message: `${saved.item} diperbarui oleh Admin.`,
+          },
+        });
 
       return saved;
     });
@@ -445,7 +512,12 @@ export class PurchaseRequestsService {
     const existing = await this.getVisibleRequest(id, actor);
     this.ensureRevision(existing.revision, expectedRevision);
 
-    await this.prisma.$transaction(async (tx) => {
+    await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
+      await tx.requestReplacementCase.updateMany({
+        where: { requestId: id, status: { in: ['awaiting_link', 'awaiting_review'] } },
+        data: { status: 'cancelled', closedAt: new Date() },
+      });
       await tx.purchaseRequest.update({
         where: { id },
         data: {
@@ -454,13 +526,14 @@ export class PurchaseRequestsService {
         },
       });
 
-      if (existing.ownerId) await tx.userNotification.create({
-        data: {
-          recipientId: existing.ownerId,
-          requestId: existing.id,
-          message: `${existing.item} dihapus dari daftar oleh Admin.`,
-        },
-      });
+      if (existing.ownerId)
+        await tx.userNotification.create({
+          data: {
+            recipientId: existing.ownerId,
+            requestId: existing.id,
+            message: `${existing.item} dihapus dari daftar oleh Admin.`,
+          },
+        });
     });
 
     return { id, deleted: true };
@@ -484,7 +557,8 @@ export class PurchaseRequestsService {
       );
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const updated = await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
       await tx.requestStatusHistory.create({
         data: {
           requestId: existing.id,
@@ -536,7 +610,7 @@ export class PurchaseRequestsService {
 
     if (existing.submissionStatus !== dto.expectedStatus) {
       throw new ConflictException(
-        'Status pengajuan sudah berubah. Tutup pilihan lalu buka kembali untuk melihat nilai terbaru.',
+        'Status pelaporan sudah berubah. Tutup pilihan lalu buka kembali untuk melihat nilai terbaru.',
       );
     }
 
@@ -544,13 +618,16 @@ export class PurchaseRequestsService {
       return toPurchaseRequestItem(existing);
     }
 
-    const updated = await this.prisma.purchaseRequest.update({
-      where: { id },
-      data: {
-        submissionStatus: dto.nextStatus,
-        revision: { increment: 1 },
-      },
-      include: requestInclude,
+    const updated = await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
+      return tx.purchaseRequest.update({
+        where: { id },
+        data: {
+          submissionStatus: dto.nextStatus,
+          revision: { increment: 1 },
+        },
+        include: requestInclude,
+      });
     });
 
     return toPurchaseRequestItem(updated);
@@ -618,7 +695,20 @@ export class PurchaseRequestsService {
       );
     }
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const updated = await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
+      if (COMMITTED_REQUEST_STATUSES.includes(dto.nextStatus)) {
+        const currentResearch = await tx.researchType.findUniqueOrThrow({
+          where: { id: existing.researchId },
+        });
+        await this.ensureBudgetFits(
+          existing.researchId,
+          currentResearch.allocated,
+          id,
+          existing.unitPrice.times(existing.quantity),
+          tx,
+        );
+      }
       await tx.requestStatusHistory.create({
         data: {
           requestId: existing.id,
@@ -639,13 +729,14 @@ export class PurchaseRequestsService {
       });
 
       const statusLabel = STATUS_LABELS[dto.nextStatus];
-      if (existing.ownerId) await tx.userNotification.create({
-        data: {
-          recipientId: existing.ownerId,
-          requestId: existing.id,
-          message: `${existing.item}: ${statusLabel}.${reason ? ` ${reason}` : ''}`,
-        },
-      });
+      if (existing.ownerId)
+        await tx.userNotification.create({
+          data: {
+            recipientId: existing.ownerId,
+            requestId: existing.id,
+            message: `${existing.item}: ${statusLabel}.${reason ? ` ${reason}` : ''}`,
+          },
+        });
 
       return saved;
     });
@@ -697,13 +788,11 @@ export class PurchaseRequestsService {
     }
 
     const nextTimestamp = new Date(
-      Math.max(
-        Date.now(),
-        existing.invoiceUpdatedAt ? existing.invoiceUpdatedAt.getTime() + 1 : 0,
-      ),
+      Math.max(Date.now(), existing.invoiceUpdatedAt ? existing.invoiceUpdatedAt.getTime() + 1 : 0),
     );
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    const updated = await serializable(this.prisma, async (tx) => {
+      await claimRequest(tx, existing);
       if (file) {
         await tx.requestInvoiceFile.upsert({
           where: { requestId: existing.id },
@@ -741,13 +830,14 @@ export class PurchaseRequestsService {
         include: requestInclude,
       });
 
-      if (existing.ownerId) await tx.userNotification.create({
-        data: {
-          recipientId: existing.ownerId,
-          requestId: existing.id,
-          message: `Invoice ${existing.item} tersedia untuk dilihat.`,
-        },
-      });
+      if (existing.ownerId)
+        await tx.userNotification.create({
+          data: {
+            recipientId: existing.ownerId,
+            requestId: existing.id,
+            message: `Invoice ${existing.item} tersedia untuk dilihat.`,
+          },
+        });
 
       return saved;
     });
@@ -776,156 +866,215 @@ export class PurchaseRequestsService {
     };
   }
 
-  async proposeReplacementByAdmin(
+  async requestReplacementByAdmin(
+    id: string,
+    dto: { reason: string; expectedRevision: number; confirmOriginalOrderUnavailable: boolean },
+    actor: AuthenticatedUser,
+  ): Promise<PurchaseRequestItem> {
+    this.requireAdmin(actor);
+    return serializable(this.prisma, async (tx) => {
+      const existing = await this.getVisibleRequest(id, actor, tx);
+      this.ensureRevision(existing.revision, dto.expectedRevision);
+      if (!existing.ownerId) throw new BadRequestException('Request belum memiliki Pengaju.');
+      if (existing.status !== 'approved' && existing.status !== 'ordered')
+        throw new BadRequestException(
+          'Link pengganti hanya tersedia setelah disetujui dan sebelum pengiriman.',
+        );
+      if (existing.status === 'ordered' && !dto.confirmOriginalOrderUnavailable)
+        throw new BadRequestException(
+          'Konfirmasi pesanan lama tidak dapat dipenuhi terlebih dahulu.',
+        );
+      if (
+        (existing.replacementCases ?? []).some((c) =>
+          ['awaiting_link', 'awaiting_review'].includes(c.status),
+        )
+      )
+        throw new ConflictException('Kasus penggantian masih terbuka.');
+      if (isReplacementBlocked(existing.replacements))
+        throw new ConflictException('Tuntaskan penawaran sebelumnya.');
+      await claimRequest(tx, existing);
+      const current = await tx.requestReplacementCase.create({
+        data: {
+          requestId: id,
+          originStatus: existing.status,
+          reason: dto.reason,
+          requestedById: actor.id,
+        },
+      });
+      await tx.userNotification.create({
+        data: {
+          recipientId: existing.ownerId,
+          requestId: id,
+          kind: 'replacement',
+          replacementCaseId: current.id,
+          message: existing.item + ': ajukan link baru karena barang tidak tersedia.',
+        },
+      });
+      return toPurchaseRequestItem(
+        await tx.purchaseRequest.update({
+          where: { id },
+          data: { revision: { increment: 1 } },
+          include: requestInclude,
+        }),
+      );
+    });
+  }
+
+  async proposeReplacementByPengaju(
     id: string,
     dto: ProposeReplacementDto,
     actor: AuthenticatedUser,
   ): Promise<PurchaseRequestItem> {
-    this.requireAdmin(actor);
-    const existing = await this.getVisibleRequest(id, actor);
-    this.ensureRevision(existing.revision, dto.expectedRevision);
-
-    if (existing.status !== 'approved' && existing.status !== 'ordered') {
-      throw new BadRequestException(
-        'Penawaran pengganti hanya tersedia setelah disetujui dan sebelum pengiriman.',
+    if (actor.role !== 'pengaju') throw new ForbiddenException('Link baru diajukan oleh Pengaju.');
+    return serializable(this.prisma, async (tx) => {
+      const existing = await this.getVisibleRequest(id, actor, tx);
+      this.ensureRevision(existing.revision, dto.expectedRevision);
+      const current = existing.replacementCases.find(
+        (c) => c.id === dto.caseId && c.status === 'awaiting_link',
       );
-    }
-
-    if (existing.replacements.at(-1)?.status === 'pending') {
-      throw new ConflictException('Tunggu tanggapan Pengaju sebelum mengirim penawaran lain.');
-    }
-
-    const nextUnitPrice = new Prisma.Decimal(dto.unitPrice);
-    if (dto.url === existing.url && nextUnitPrice.eq(existing.unitPrice)) {
-      throw new BadRequestException('Ubah tautan atau harga untuk mengirim penawaran pengganti.');
-    }
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await tx.requestReplacementProposal.create({
+      if (!current || !['approved', 'ordered'].includes(existing.status))
+        throw new ConflictException('Kasus tidak lagi menunggu link baru.');
+      const price = new Prisma.Decimal(dto.unitPrice);
+      if (dto.url === existing.url && price.eq(existing.unitPrice))
+        throw new BadRequestException('Ubah tautan atau harga sebelum mengajukan alternatif.');
+      await claimRequest(tx, existing);
+      const proposal = await tx.requestReplacementProposal.create({
         data: {
-          requestId: existing.id,
+          requestId: id,
+          caseId: current.id,
+          proposedByRole: 'pengaju',
           url: dto.url,
-          unitPrice: nextUnitPrice,
+          unitPrice: price,
           reason: dto.reason,
           previousUrl: existing.url,
           previousUnitPrice: existing.unitPrice,
-          originStatus: existing.status as 'approved' | 'ordered',
-          status: 'pending',
+          originStatus: current.originStatus,
           createdById: actor.id,
         },
       });
-
-      const saved = await tx.purchaseRequest.update({
-        where: { id },
-        data: { revision: { increment: 1 } },
-        include: requestInclude,
+      await tx.requestReplacementCase.update({
+        where: { id: current.id },
+        data: { status: 'awaiting_review' },
       });
-
-      if (existing.ownerId) await tx.userNotification.create({
-        data: {
-          recipientId: existing.ownerId,
-          requestId: existing.id,
-          message: `Penawaran pengganti ${existing.item} perlu Anda tinjau.`,
-        },
+      const admins = await tx.user.findMany({
+        where: { role: 'admin', isActive: true },
+        select: { id: true },
       });
-
-      return saved;
+      if (admins.length)
+        await tx.userNotification.createMany({
+          data: admins.map((admin) => ({
+            recipientId: admin.id,
+            requestId: id,
+            kind: 'replacement' as const,
+            proposalId: proposal.id,
+            replacementCaseId: current.id,
+            message: existing.item + ': link baru perlu ditinjau.',
+          })),
+        });
+      return toPurchaseRequestItem(
+        await tx.purchaseRequest.update({
+          where: { id },
+          data: { revision: { increment: 1 } },
+          include: requestInclude,
+        }),
+      );
     });
-
-    return toPurchaseRequestItem(updated);
   }
 
-  async respondReplacementByPengaju(
+  async reviewReplacementByAdmin(
     id: string,
     proposalId: string,
     dto: RespondReplacementDto,
     actor: AuthenticatedUser,
   ): Promise<PurchaseRequestItem> {
-    const existing = await this.getVisibleRequest(id, actor);
-    this.ensureRevision(existing.revision, dto.expectedRevision);
-
-    if (existing.status !== 'approved' && existing.status !== 'ordered') {
-      throw new BadRequestException(
-        'Penawaran pengganti hanya tersedia setelah disetujui dan sebelum pengiriman.',
-      );
-    }
-
-    if (actor.role !== 'pengaju' || existing.ownerId !== actor.id) {
-      throw new ForbiddenException(
-        'Hanya Pengaju pemilik request yang dapat menanggapi penawaran.',
-      );
-    }
-
-    const latest = existing.replacements.at(-1);
-    if (!latest || latest.id !== proposalId || latest.status !== 'pending') {
-      throw new ConflictException('Penawaran pengganti sudah ditanggapi atau tidak aktif.');
-    }
-
-    const trimmedResponse = dto.response.trim();
-    if (dto.decision === 'rejected' && !trimmedResponse) {
-      throw new BadRequestException('Jelaskan alasan meminta alternatif lain.');
-    }
-
-    if (dto.decision === 'accepted') {
-      const research = await this.prisma.researchType.findUnique({
-        where: { id: existing.researchId },
-      });
-      if (!research) {
-        throw new BadRequestException('Jenis riset tidak ditemukan.');
+    return serializable(this.prisma, async (tx) => {
+      const existing = await this.getVisibleRequest(id, actor, tx);
+      this.ensureRevision(existing.revision, dto.expectedRevision);
+      const latest = existing.replacements.at(-1);
+      if (
+        !latest ||
+        latest.id !== proposalId ||
+        latest.status !== 'pending' ||
+        !['approved', 'ordered'].includes(existing.status)
+      )
+        throw new ConflictException('Penawaran tidak aktif atau sudah ditanggapi.');
+      const legacy = latest.proposedByRole === 'admin';
+      if (
+        legacy ? actor.role !== 'pengaju' || existing.ownerId !== actor.id : actor.role !== 'admin'
+      )
+        throw new ForbiddenException('Anda tidak berhak meninjau penawaran ini.');
+      if (
+        !legacy &&
+        !existing.replacementCases.some(
+          (c) => c.id === latest.caseId && c.status === 'awaiting_review',
+        )
+      )
+        throw new ConflictException('Kasus review tidak lagi aktif.');
+      if (dto.decision === 'rejected' && !dto.response.trim())
+        throw new BadRequestException('Jelaskan alasan meminta perbaikan.');
+      await claimRequest(tx, existing);
+      if (dto.decision === 'accepted') {
+        const research = await tx.researchType.findUniqueOrThrow({
+          where: { id: existing.researchId },
+        });
+        await this.ensureBudgetFits(
+          existing.researchId,
+          research.allocated,
+          id,
+          latest.unitPrice.times(existing.quantity),
+          tx,
+        );
       }
-      await this.ensureBudgetFits(
-        existing.researchId,
-        research.allocated,
-        existing.id,
-        latest.unitPrice.times(existing.quantity),
-      );
-    }
-
-    const updated = await this.prisma.$transaction(async (tx) => {
       await tx.requestReplacementProposal.update({
-        where: { id: latest.id },
+        where: { id: proposalId },
         data: {
           status: dto.decision,
           respondedById: actor.id,
           respondedAt: new Date(),
-          response: dto.decision === 'accepted' ? '' : trimmedResponse,
+          response: dto.response.trim(),
         },
       });
-
-      const saved = await tx.purchaseRequest.update({
-        where: { id },
-        data: {
-          ...(dto.decision === 'accepted'
-            ? { url: latest.url, unitPrice: latest.unitPrice }
-            : {}),
-          revision: { increment: 1 },
-        },
-        include: requestInclude,
-      });
-
-      const admins = await tx.user.findMany({
-        where: { role: 'admin', isActive: true },
-        select: { id: true },
-      });
-
-      if (admins.length > 0) {
-        const suffix =
-          dto.decision === 'accepted'
-            ? 'penawaran pengganti disetujui.'
-            : 'Pengaju meminta alternatif lain.';
+      if (latest.caseId)
+        await tx.requestReplacementCase.update({
+          where: { id: latest.caseId },
+          data: {
+            status: dto.decision === 'accepted' ? 'resolved' : 'awaiting_link',
+            closedAt: dto.decision === 'accepted' ? new Date() : null,
+          },
+        });
+      const recipients = legacy
+        ? await tx.user.findMany({ where: { role: 'admin', isActive: true }, select: { id: true } })
+        : existing.ownerId
+          ? [{ id: existing.ownerId }]
+          : [];
+      if (recipients.length)
         await tx.userNotification.createMany({
-          data: admins.map((admin) => ({
-            recipientId: admin.id,
-            requestId: existing.id,
-            message: `${existing.item}: ${suffix}`,
+          data: recipients.map((user) => ({
+            recipientId: user.id,
+            requestId: id,
+            kind: 'replacement' as const,
+            proposalId: latest.id,
+            replacementCaseId: latest.caseId,
+            message:
+              existing.item +
+              (dto.decision === 'accepted'
+                ? ': link pengganti disetujui.'
+                : ': perbaiki link pengganti. ' + dto.response.trim()),
           })),
         });
-      }
-
-      return saved;
+      return toPurchaseRequestItem(
+        await tx.purchaseRequest.update({
+          where: { id },
+          data: {
+            ...(dto.decision === 'accepted'
+              ? { url: latest.url, unitPrice: latest.unitPrice }
+              : {}),
+            revision: { increment: 1 },
+          },
+          include: requestInclude,
+        }),
+      );
     });
-
-    return toPurchaseRequestItem(updated);
   }
 
   /**
@@ -946,7 +1095,9 @@ export class PurchaseRequestsService {
       where: { id: dto.researchId },
     });
     if (!research) {
-      throw new BadRequestException('Jenis riset tujuan tidak ditemukan. Tambahkan riset terlebih dahulu.');
+      throw new BadRequestException(
+        'Jenis riset tujuan tidak ditemukan. Tambahkan riset terlebih dahulu.',
+      );
     }
 
     let resolvedOwnerId: string | null = null;
@@ -973,7 +1124,9 @@ export class PurchaseRequestsService {
       resolvedOwnerId = assignment?.userId ?? null;
     }
 
-    const sourceLabel = dto.sourceName ? `Diimpor dari ${dto.sourceName}.` : 'Diimpor dari data historis.';
+    const sourceLabel = dto.sourceName
+      ? `Diimpor dari ${dto.sourceName}.`
+      : 'Diimpor dari data historis.';
 
     let importTotal = ZERO_DECIMAL;
     let completedTotal = ZERO_DECIMAL;
@@ -999,6 +1152,7 @@ export class PurchaseRequestsService {
           await tx.purchaseRequest.create({
             data: {
               ownerId: resolvedOwnerId,
+              purchaseKind: dto.purchaseKind ?? null,
               researchId: research.id,
               item: row.item,
               quantity: row.quantity,
@@ -1080,8 +1234,12 @@ export class PurchaseRequestsService {
     return { updated: result.count };
   }
 
-  private async getVisibleRequest(id: string, actor: AuthenticatedUser): Promise<RequestRecord> {
-    const record = await this.prisma.purchaseRequest.findUnique({
+  private async getVisibleRequest(
+    id: string,
+    actor: AuthenticatedUser,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<RequestRecord> {
+    const record = await client.purchaseRequest.findUnique({
       where: { id },
       include: requestInclude,
     });
@@ -1110,8 +1268,9 @@ export class PurchaseRequestsService {
     allocated: Prisma.Decimal,
     excludeRequestId: string,
     additionalAmount: Prisma.Decimal,
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
-    const otherCommitted = await this.prisma.purchaseRequest.findMany({
+    const otherCommitted = await client.purchaseRequest.findMany({
       where: {
         researchId,
         deleted: false,

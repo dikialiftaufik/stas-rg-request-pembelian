@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { useDemo } from '../demo/use-demo';
-import { pendingReplacement } from '../demo/replacement-review';
+import { replacementTaskForActor } from '../demo/purchase-policy';
 import { formatMoney, requestTotal } from '../demo/model';
 import { useRecordNavigation, rememberScroll } from './record-navigation';
 import styles from './dashboard.module.css';
@@ -10,11 +10,19 @@ import styles from './dashboard.module.css';
 export function ReplacementQueue() {
   const { data, user } = useDemo();
   const { link } = useRecordNavigation('/dashboard');
-  if (user?.role !== 'pengaju') return null;
+  if (!user) return null;
   const pending = data.requests
     .flatMap((request) => {
-      const proposal = pendingReplacement(request, user);
-      return proposal ? [{ request, proposal }] : [];
+      const task = replacementTaskForActor(request, user);
+      if (task !== 'propose' && task !== 'review') return [];
+      const latest = request.replacements.at(-1);
+      const proposal = latest ?? {
+        id: request.id,
+        createdAt: request.replacementCases?.at(-1)?.requestedAt ?? request.createdAt,
+        previousUnitPrice: request.unitPrice,
+        unitPrice: request.unitPrice,
+      };
+      return [{ request, proposal, task }];
     })
     .toSorted(
       (a, b) =>
@@ -32,13 +40,12 @@ export function ReplacementQueue() {
             </h2>
           </CardTitle>
           <CardDescription>
-            Admin menawarkan barang pengganti. Periksa tautan dan harga agar pembelian dapat
-            dilanjutkan.
+            Ajukan alternatif atau tinjau link pengganti agar pembelian dapat dilanjutkan.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className={styles.reviewItems}>
-            {pending.slice(0, 3).map(({ request, proposal }) => (
+            {pending.slice(0, 3).map(({ request, proposal, task }) => (
               <li key={proposal.id}>
                 <div>
                   <h3>{request.item}</h3>
@@ -75,7 +82,7 @@ export function ReplacementQueue() {
                   to={link(`/requests/${request.id}/replacement`)}
                   onClick={rememberScroll}
                 >
-                  Tinjau penawaran
+                  {task === 'propose' ? 'Ajukan link baru' : 'Tinjau penawaran'}
                 </Link>
               </li>
             ))}

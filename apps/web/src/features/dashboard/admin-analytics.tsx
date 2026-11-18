@@ -1,3 +1,7 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { attribute } from './table-filter-definitions';
+import type { FilterColumn } from './table-filtering';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -23,8 +27,22 @@ import styles from './dashboard.module.css';
 const config = { value: { label: 'Nilai pengajuan', color: 'var(--ui-primary)' } };
 const compact = (value: number) =>
   new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+type TrendPoint = ReturnType<typeof trendAnalytics>['trend'][number];
+const trendColumns: FilterColumn<TrendPoint>[] = [
+  attribute('period', 'Periode', 'date', (row) => row.from),
+  attribute('count', 'Request', 'number', (row) => row.count),
+  attribute('value', 'Nilai', 'money', (row) => String(row.value)),
+];
+const urgencyColumns: FilterColumn<UrgencyPoint>[] = [
+  attribute('item', 'Barang', 'text', (row) => row.item),
+  attribute('date', 'Kebutuhan', 'date', (row) => row.date),
+  attribute('days', 'Sisa hari', 'number', (row) => row.days),
+  attribute('value', 'Nilai', 'money', (row) => String(row.value)),
+];
 export default function AdminAnalytics() {
   const { data } = useDemo();
+  const trendFilters = useTableFilters('adminTrend', trendColumns);
+  const urgencyFilters = useTableFilters('adminUrgency', urgencyColumns);
   const [now] = useState(() => new Date());
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
@@ -42,11 +60,13 @@ export default function AdminAnalytics() {
     : validRange(custom)
       ? custom
       : lastEightWeeks(now);
-  const { trend, unit } = trendAnalytics(data.requests, range, now);
+  const calculatedTrend = trendAnalytics(data.requests, range, now);
+  const unit = calculatedTrend.unit;
+  const trend = trendFilters.filter(calculatedTrend.trend);
   const researchId = data.research.some((item) => item.id === params.get('urgencyResearch'))
     ? (params.get('urgencyResearch') ?? '')
     : '';
-  const urgency = urgencyAnalytics(data, researchId, now);
+  const urgency = urgencyFilters.filter(urgencyAnalytics(data, researchId, now));
   function openPoint(value: unknown) {
     if (!value || typeof value !== 'object') return;
     const point = 'payload' in value ? value.payload : value;
@@ -87,6 +107,7 @@ export default function AdminAnalytics() {
             }}
           />
         </div>
+        <TableFilters {...trendFilters} />
         <p className={styles.hint}>
           Agregasi {unit === 'day' ? 'harian' : unit === 'week' ? 'mingguan' : 'bulanan'} ·{' '}
           {formatDate(range.from)} – {formatDate(range.to)}
@@ -182,6 +203,7 @@ export default function AdminAnalytics() {
             ]}
           />
         </div>
+        <TableFilters {...urgencyFilters} />
         {urgency.length ? (
           <>
             <ChartContainer

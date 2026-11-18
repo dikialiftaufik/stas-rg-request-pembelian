@@ -52,7 +52,7 @@ export async function buildRequestWorkbook(
     { header: 'Tanggal Pengajuan (WIB)', key: 'submittedDate', width: 24 },
     { header: 'Total invoice (Rp)', key: 'invoiceAmount', width: 22 },
     { header: 'Tanggal invoice', key: 'invoiceDate', width: 22 },
-    { header: 'Status pengajuan', key: 'submissionStatus', width: 22 },
+    { header: 'Status pelaporan', key: 'submissionStatus', width: 22 },
     { header: 'No. invoice', key: 'invoiceNumber', width: 26 },
     { header: 'Tautan barang', key: 'url', width: 42 },
   ];
@@ -82,7 +82,7 @@ export async function buildRequestWorkbook(
   sheet.getColumn('unitPrice').numFmt = '#,##0.00';
   sheet.getColumn('invoiceAmount').numFmt = '#,##0.00';
   sheet.getColumn('total').numFmt = '#,##0.00';
-  sheet.autoFilter = { from: 'A1', to: 'Q1' };
+  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sheet.columnCount } };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
 
   // Sheet kedua: Format Impor STAS-RG (10+2 kolom siap di-import ulang)
@@ -104,11 +104,7 @@ export async function buildRequestWorkbook(
   rows.forEach((row, index) => {
     const totalNum = requestTotal(row).toNumber();
     const isDone = row.status === 'completed';
-    const invAmount = row.invoice?.amount
-      ? Number(row.invoice.amount)
-      : isDone
-        ? totalNum
-        : 0;
+    const invAmount = row.invoice?.amount ? Number(row.invoice.amount) : isDone ? totalNum : 0;
     importSheet.addRow({
       no: index + 1,
       date: row.requiredDate || wibDay(row.createdAt),
@@ -141,10 +137,7 @@ export async function buildRequestWorkbook(
     ['Tanggal akhir (WIB)', context?.range?.to ?? 'Semua tanggal'],
     ['Filter dan urutan', context?.filters ?? ''],
     ['Jumlah request', rows.length],
-    [
-      'Catatan',
-      'File ini dapat langsung diimpor kembali melalui menu Impor Data.',
-    ],
+    ['Catatan', 'File ini dapat langsung diimpor kembali melalui menu Impor Data.'],
   ]);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
@@ -177,11 +170,7 @@ export function buildRequestCsv(rows: DemoRequest[], data: DemoSnapshot): string
   rows.forEach((row, index) => {
     const totalNum = requestTotal(row).toNumber();
     const isDone = row.status === 'completed';
-    const invAmount = row.invoice?.amount
-      ? Number(row.invoice.amount)
-      : isDone
-        ? totalNum
-        : 0;
+    const invAmount = row.invoice?.amount ? Number(row.invoice.amount) : isDone ? totalNum : 0;
     const cells = [
       index + 1,
       row.requiredDate || wibDay(row.createdAt),

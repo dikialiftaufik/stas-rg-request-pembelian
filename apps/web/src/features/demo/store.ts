@@ -1,4 +1,6 @@
 import Decimal from 'decimal.js';
+import { isPurchaseBlocked } from './purchase-policy';
+import { createRabApi, downloadRabFileApi } from '../rab/api';
 import {
   snapshotSchema,
   userInputSchema,
@@ -14,7 +16,6 @@ import {
   invoiceSchema,
   invoiceInputSchema,
   replacementInputSchema,
-  rabItemInputSchema,
 } from './model';
 import type {
   DemoRequest,
@@ -155,12 +156,20 @@ export function replaceAuthenticatedWorkspace(
     participants: ReadonlyArray<DemoUser>;
     requests: ReadonlyArray<DemoRequest>;
     notifications: ReadonlyArray<ApiNotification>;
+    rabDocuments?: ReadonlyArray<RabDocument>;
   },
   newLogin: boolean,
 ) {
   const previous = getSnapshot();
   const researchIds = new Set(payload.research.map((research) => research.id));
-  const rabDocuments = previous.rabDocuments.filter((doc) => researchIds.has(doc.researchId));
+  const serverRabs = payload.rabDocuments ?? [];
+  const migrated = new Set(serverRabs.map((doc) => doc.legacyDocumentId).filter(Boolean));
+  const rabDocuments = [
+    ...previous.rabDocuments.filter(
+      (doc) => !doc.server && !migrated.has(doc.id) && researchIds.has(doc.researchId),
+    ),
+    ...serverRabs,
+  ];
   const authors = new Set(rabDocuments.map((doc) => doc.createdBy));
   const users = new Map(
     [
@@ -178,13 +187,11 @@ export function replaceAuthenticatedWorkspace(
     users: [...users.values()],
     research: [...payload.research],
     rabDocuments,
-    requests: payload.requests.map((request) =>
-      normalizeServerRequest(request, { ...previous, rabDocuments }),
-    ),
+    requests: payload.requests.map((request) => normalizeServerRequest(request)),
     notifications: payload.notifications.map((notice) => ({
       ...notice,
-      kind: 'request' as const,
-      proposalId: null,
+      kind: notice.kind ?? 'request',
+      proposalId: notice.proposalId ?? null,
     })),
   };
   // Commit the complete validated workspace together; never mix accounts or partial API results.
@@ -251,17 +258,32 @@ export function removeUserFromStore(id: string) {
   publish({ ...data, users: data.users.filter((entry) => entry.id !== id) }, false, true);
 }
 
-function normalizeServerRequest(item: DemoRequest, data: DemoSnapshot): DemoRequest {
-  if (item.rabDocumentId === null) {
-    return item;
-  }
-  const hasLocalRab = data.rabDocuments.some(
-    (doc) =>
-      doc.id === item.rabDocumentId &&
-      doc.researchId === item.researchId &&
-      doc.items.some((entry) => entry.id === item.rabItemId),
+function normalizeServerRequest(item: DemoRequest): DemoRequest {
+  return item;
+}
+export function syncRabsFromServer(items: RabDocument[]) {
+  const data = getSnapshot();
+  const migrated = new Set(items.map((item) => item.legacyDocumentId).filter(Boolean));
+  const local = data.rabDocuments.filter((doc) => !doc.server && !migrated.has(doc.id));
+  publish({ ...data, rabDocuments: [...local, ...items] }, false, true);
+}
+export function syncSingleRabFromServer(item: RabDocument) {
+  const data = getSnapshot();
+  publish(
+    {
+      ...data,
+      rabDocuments: [
+        ...data.rabDocuments
+          .filter((doc) => doc.id !== item.id && doc.id !== item.legacyDocumentId)
+          .map((doc) =>
+            item.active && doc.researchId === item.researchId ? { ...doc, active: false } : doc,
+          ),
+        item,
+      ],
+    },
+    false,
+    true,
   );
-  return hasLocalRab ? item : { ...item, rabDocumentId: null, rabItemId: null };
 }
 
 export function syncRequestsFromServer(payload: {
@@ -282,11 +304,11 @@ export function syncRequestsFromServer(payload: {
     {
       ...data,
       users: mergedUsers,
-      requests: payload.requests.map((item) => normalizeServerRequest(item, data)),
+      requests: payload.requests.map((item) => normalizeServerRequest(item)),
       notifications: payload.notifications.map((notice) => ({
         ...notice,
-        kind: 'request' as const,
-        proposalId: null,
+        kind: notice.kind ?? 'request',
+        proposalId: notice.proposalId ?? null,
       })),
     },
     false,
@@ -296,7 +318,7 @@ export function syncRequestsFromServer(payload: {
 
 export function syncSingleRequestFromServer(item: DemoRequest) {
   const data = getSnapshot();
-  const normalized = normalizeServerRequest(item, data);
+  const normalized = normalizeServerRequest(item);
   const exists = data.requests.some((entry) => entry.id === normalized.id);
   publish(
     {
@@ -325,6 +347,8 @@ export function loginDemo(identifierOrEmail: string, password: string) {
   const normalized = identifierOrEmail.trim().toLowerCase();
   const snapshot = getSnapshot();
   const account = demoAccounts.find((item) => {
+    // Public fixture credentials; this helper never authenticates a server session.
+    // eslint-disable-next-line security/detect-possible-timing-attacks
     if (item.password !== password) return false;
     if (item.email === normalized) return true;
     const user = snapshot.users.find((u) => u.id === item.id);
@@ -630,9 +654,10 @@ function ensureRevision(request: DemoRequest, expected?: number) {
   if (expected !== undefined && request.revision !== expected)
     throw new Error('Data sudah berubah. Muat ulang halaman sebelum melanjutkan.');
 }
-export function replacementBlocked(request: Pick<DemoRequest, 'replacements'>) {
-  const latest = request.replacements.at(-1);
-  return Boolean(latest && latest.status !== 'accepted');
+export function replacementBlocked(
+  request: Pick<DemoRequest, 'replacements' | 'replacementCases'>,
+) {
+  return isPurchaseBlocked(request);
 }
 function replacementRequest(id: string, revision: number) {
   const request = visibleRequest(id);
@@ -642,7 +667,10 @@ function replacementRequest(id: string, revision: number) {
     throw new Error('Penawaran pengganti hanya tersedia setelah disetujui dan sebelum pengiriman.');
   return request;
 }
+/** Historical fixture operation; live purchase changes must pass API authorization. */
 export function proposeReplacement(id: string, expectedRevision: number, input: ReplacementInput) {
+  if (import.meta.env.MODE !== 'test')
+    throw new Error('Gunakan alur link pengganti melalui server.');
   const actor = requireUser(true);
   const request = replacementRequest(id, expectedRevision);
   if (request.replacements.at(-1)?.status === 'pending')
@@ -690,6 +718,7 @@ export function respondReplacement(
   decision: 'accepted' | 'rejected',
   response = '',
 ) {
+  if (import.meta.env.MODE !== 'test') throw new Error('Gunakan alur review melalui server.');
   const actor = requireUser();
   const request = replacementRequest(id, expectedRevision);
   if (actor.role !== 'pengaju' || actor.id !== request.ownerId)
@@ -830,6 +859,7 @@ export function dashboardSummary(data: DemoSnapshot, user: DemoUser) {
   const requests = scopedRequests(data, user);
   return {
     total: requests.length,
+    cancelled: requests.filter((item) => item.status === 'cancelled').length,
     approved: requests.filter((item) => item.status === 'approved').length,
     pending: requests.filter((item) => item.status === 'pending_review').length,
     value: requests.reduce(
@@ -880,7 +910,13 @@ export async function loadRabFile(documentId: string) {
   const blob =
     doc.sourceKind === 'demo'
       ? new Blob([demoRabCsv(doc.items)], { type: 'text/csv' })
-      : await getAttachment(doc.source);
+      : doc.server
+        ? await downloadRabFileApi(doc.id)
+        : doc.source
+          ? await getAttachment(doc.source)
+          : (() => {
+              throw new Error('File sumber belum tersedia.');
+            })();
   visibleRab(documentId);
   return blob;
 }
@@ -961,56 +997,11 @@ export async function importRab(input: {
   items: RabItemInput[];
 }) {
   const actor = requireUser(true);
-  if (!input.name.trim()) throw new Error('Nama RAB wajib diisi.');
-  if (!input.items.length || input.items.length > 1000)
-    throw new Error('RAB harus berisi 1 sampai 1.000 barang.');
-  const items = input.items.map((item) => ({
-    ...rabItemInputSchema.parse(item),
-    id: crypto.randomUUID(),
-  }));
-  const mime = await validateFile(input.file, 'rab');
-  const stored = await putAttachment(input.file, mime, actor.id);
-  try {
-    const user = requireUser(true);
-    const data = getSnapshot();
-    if (user.id !== actor.id || !data.research.some((item) => item.id === input.researchId))
-      throw new Error('Riset atau sesi berubah. Pilih ulang riset tujuan.');
-    const version =
-      Math.max(
-        0,
-        ...data.rabDocuments
-          .filter((doc) => doc.researchId === input.researchId)
-          .map((doc) => doc.version),
-      ) + 1;
-    const doc: RabDocument = {
-      id: crypto.randomUUID(),
-      researchId: input.researchId,
-      name: input.name.trim(),
-      version,
-      active: true,
-      source: stored,
-      sourceKind: 'upload',
-      createdAt: new Date().toISOString(),
-      createdBy: user.id,
-      items,
-    };
-    publish(
-      {
-        ...data,
-        rabDocuments: [
-          ...data.rabDocuments.map((item) =>
-            item.researchId === input.researchId ? { ...item, active: false } : item,
-          ),
-          doc,
-        ],
-      },
-      true,
-    );
-    return doc.id;
-  } catch (cause) {
-    await removeAttachment(stored).catch(() => undefined);
-    throw cause;
-  }
+  await validateFile(input.file, 'rab');
+  const doc = await createRabApi(input);
+  if (currentUser()?.id !== actor.id) throw new Error('Sesi berubah. Muat ulang data RAB.');
+  syncSingleRabFromServer(doc);
+  return doc.id;
 }
 
 /**

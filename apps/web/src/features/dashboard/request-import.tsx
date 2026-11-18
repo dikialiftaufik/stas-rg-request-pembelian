@@ -1,3 +1,7 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { attribute } from './table-filter-definitions';
+import type { FilterColumn } from './table-filtering';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,11 +18,11 @@ import { FieldGroup } from '@/components/ui/field';
 import { useDemo } from '../demo/use-demo';
 import { formatMoney, researchUsed } from '../demo/model';
 import {
-  importRequestsToStore,
+  syncRequestsFromServer,
   syncResearchTypesFromServer,
   syncUsersFromServer,
 } from '../demo/store';
-import { importRequestsApi } from '../requests/api';
+import { importRequestsApi, fetchRequestsApi } from '../requests/api';
 import { fetchResearchTypesApi } from '../research-types/api';
 import { fetchUsersApi } from '../users/api';
 import { Field, Pagination, StatusBadge } from './shared';
@@ -28,6 +32,37 @@ import { parseImportFile, parseCsvText, toImportPayload } from './request-import
 import type { ParsedImportRow, ParseImportResult } from './request-import-parser';
 import styles from './dashboard.module.css';
 
+const importColumns: FilterColumn<ParsedImportRow>[] = [
+  attribute('row', 'Baris asal', 'number', (row) => row.originalRowNumber),
+  attribute('date', 'Tanggal', 'date', (row) => row.date),
+  attribute('item', 'Barang', 'text', (row) => row.item),
+  attribute('url', 'Tautan barang', 'text', (row) => row.url),
+  attribute('notes', 'Catatan', 'text', (row) => row.notes),
+  attribute('quantity', 'Jumlah', 'number', (row) => row.quantity),
+  attribute('unitPrice', 'Harga satuan', 'money', (row) => row.unitPrice),
+  attribute('total', 'Total', 'money', (row) => row.total.toString()),
+  attribute(
+    'status',
+    'Status',
+    'enum',
+    (row) => (row.isValid ? (row.completed ? 'completed' : 'pending_review') : 'invalid'),
+    [
+      { value: 'completed', label: 'Selesai' },
+      { value: 'pending_review', label: 'Menunggu' },
+      { value: 'invalid', label: 'Dilewati' },
+    ],
+  ),
+  attribute('invoiceAmount', 'Total invoice', 'money', (row) => row.invoiceAmount),
+  attribute('invoiceUrl', 'Tautan invoice', 'text', (row) => row.invoiceUrl),
+  attribute(
+    'hasInvoice',
+    'Invoice tersedia',
+    'boolean',
+    (row) => !!row.invoiceUrl || !!row.invoiceAmount,
+  ),
+  attribute('isValid', 'Baris valid', 'boolean', (row) => row.isValid),
+  attribute('validation', 'Hasil validasi', 'text', (row) => row.validationError),
+];
 export function RequestImporter({
   onClose,
   onImported,
@@ -62,6 +97,7 @@ export function RequestImporter({
 
   const [researchId, setResearchId] = useState('');
   const [sourceName, setSourceName] = useState('');
+  const [purchaseKind, setPurchaseKind] = useState<'rab' | 'non_rab' | ''>('');
   const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
   const [rawText, setRawText] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -71,6 +107,7 @@ export function RequestImporter({
   const [error, setError] = useState('');
   const [parseResult, setParseResult] = useState<ParseImportResult | null>(null);
 
+  const tableFilters = useTableFilters('requestImport', importColumns, { local: true });
   const [filterMode, setFilterMode] = useState<'all' | 'valid' | 'invalid'>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -178,22 +215,14 @@ export function RequestImporter({
     );
 
     try {
-      // 1. Simpan ke database via API backend jika terhubung
-      try {
-        const apiRes = await importRequestsApi(payload);
-        if (apiRes.warnings && apiRes.warnings.length > 0) {
-          apiRes.warnings.forEach((warn) => toast.warning(warn));
-        }
-      } catch {
-        // Jika server API tidak berjalan atau rute fallback, simpan ke store lokal
-      }
-
-      // 2. Simpan atau sinkronkan ke local store (SessionStorage / reactive store)
-      const storeRes = importRequestsToStore(payload);
-
+      const storeRes = await importRequestsApi({ ...payload, purchaseKind: purchaseKind || null });
+      syncRequestsFromServer(await fetchRequestsApi());
       // Refresh react query
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['requests'] }),
+          queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+        ]),
         queryClient.invalidateQueries({ queryKey: ['research-types'] }),
       ]);
 
@@ -214,15 +243,18 @@ export function RequestImporter({
     }
   }
 
-  const allDisplayRows: ParsedImportRow[] = parseResult
-    ? filterMode === 'all'
-      ? [...parseResult.validRows, ...parseResult.invalidRows]
-      : filterMode === 'valid'
-        ? parseResult.validRows
-        : parseResult.invalidRows
-    : [];
+  const allDisplayRows: ParsedImportRow[] = tableFilters.filter(
+    parseResult
+      ? filterMode === 'all'
+        ? [...parseResult.validRows, ...parseResult.invalidRows]
+        : filterMode === 'valid'
+          ? parseResult.validRows
+          : parseResult.invalidRows
+      : [],
+  );
 
-  const paginatedRows = allDisplayRows.slice((page - 1) * pageSize, page * pageSize);
+  const safePage = Math.min(page, Math.max(1, Math.ceil(allDisplayRows.length / pageSize)));
+  const paginatedRows = allDisplayRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <RecordPage
@@ -293,6 +325,17 @@ export function RequestImporter({
         </p>
 
         <FieldGroup className={styles.formGrid}>
+          <Field id="import-kind" label="Jenis pembelian historis">
+            <select
+              id="import-kind"
+              value={purchaseKind}
+              onInput={(e) => setPurchaseKind(e.currentTarget.value as 'rab' | 'non_rab' | '')}
+            >
+              <option value="">Belum diketahui</option>
+              <option value="rab">RAB</option>
+              <option value="non_rab">Luar RAB</option>
+            </select>
+          </Field>
           <Field
             id="import-research"
             label="Riset Tujuan"
@@ -515,6 +558,7 @@ export function RequestImporter({
             </p>
           </div>
 
+          <TableFilters {...tableFilters} onApplied={() => setPage(1)} />
           <div
             className={styles.tableWrap}
             tabIndex={0}
@@ -626,7 +670,7 @@ export function RequestImporter({
 
           <Pagination
             count={allDisplayRows.length}
-            page={page}
+            page={safePage}
             pageSize={pageSize}
             onPage={setPage}
             onPageSize={(v) => {

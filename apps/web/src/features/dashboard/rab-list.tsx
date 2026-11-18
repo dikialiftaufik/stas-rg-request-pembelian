@@ -1,3 +1,9 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchRabsApi, migrateLocalRab, restoreRabFileApi, activateRabApi } from '../rab/api';
+import { syncRabsFromServer, syncSingleRabFromServer } from '../demo/store';
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { rabItemFilterColumns } from './table-filter-definitions';
 import { useEffect, useState } from 'react';
 import Decimal from 'decimal.js';
 import { Link, useSearchParams } from 'react-router';
@@ -62,13 +68,15 @@ export function RabDetails({ doc }: { doc: RabDocument }) {
       active = false;
     };
   }, [doc.id, previewOpen]);
+  const tableFilters = useTableFilters('rabItems', rabItemFilterColumns, { pageKey: 'itemPage' });
   const query = params.get('itemq') ?? '';
   const key = params.get('itemSort') ?? 'name';
   const direction = params.get('itemDir') === 'desc' ? 'desc' : 'asc';
   const size = [5, 10, 20].includes(Number(params.get('itemSize')))
     ? Number(params.get('itemSize'))
     : 5;
-  const rows = doc.items
+  const rows = tableFilters
+    .filter(doc.items)
     .filter((item) =>
       `${item.name} ${item.notes}`
         .toLocaleLowerCase('id')
@@ -130,10 +138,13 @@ export function RabDetails({ doc }: { doc: RabDocument }) {
             {preview.error}
           </p>
         )}
-        {previewOpen && preview.blob && <FilePreview blob={preview.blob} name={doc.source.name} />}
+        {previewOpen && preview.blob && (
+          <FilePreview blob={preview.blob} name={doc.source?.name ?? doc.name} />
+        )}
       </details>
       <div className={styles.dataPanel}>
         <div className={styles.filters}>
+          <TableFilters {...tableFilters} />
           <div className={styles.search}>
             <input
               type="search"
@@ -226,6 +237,57 @@ export function RabList() {
   const [params, setParams] = useSearchParams();
   const { link } = useRecordNavigation('/requests/rab');
   const [templateBusy, setTemplateBusy] = useState(false);
+  const [syncing, setSyncing] = useState('');
+  const client = useQueryClient();
+  const queryRabs = useQuery({ queryKey: ['rabs'], queryFn: fetchRabsApi, enabled: !!user });
+  useEffect(() => {
+    if (queryRabs.data) syncRabsFromServer(queryRabs.data);
+  }, [queryRabs.data]);
+  async function refreshRabs() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ['rabs'] }),
+      client.invalidateQueries({ queryKey: ['purchase-summary'] }),
+    ]);
+  }
+  async function migrate(doc: RabDocument) {
+    setSyncing(doc.id);
+    try {
+      const result = await migrateLocalRab(doc);
+      syncSingleRabFromServer(result.data);
+      result.warnings.forEach((warning) => toast.warning(warning));
+      toast.success(
+        'RAB tersinkron; ' + result.matchedRequestCount + ' sumber request dicocokkan.',
+      );
+      await refreshRabs();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Sinkronisasi gagal.');
+    } finally {
+      setSyncing('');
+    }
+  }
+  async function activate(doc: RabDocument) {
+    setSyncing(doc.id);
+    try {
+      syncSingleRabFromServer(await activateRabApi(doc.id));
+      await refreshRabs();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Aktivasi gagal.');
+    } finally {
+      setSyncing('');
+    }
+  }
+  async function restore(doc: RabDocument, file: File | undefined) {
+    if (!file) return;
+    setSyncing(doc.id);
+    try {
+      syncSingleRabFromServer(await restoreRabFileApi(doc.id, file));
+      await refreshRabs();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Unggah ulang gagal.');
+    } finally {
+      setSyncing('');
+    }
+  }
   if (!user) return null;
   const allowed = scopedRabs(data, user);
   const query = params.get('rabq') ?? '';
@@ -277,6 +339,14 @@ export function RabList() {
         )}
       </div>
       <div className={styles.dataPanel}>
+        {queryRabs.isError && (
+          <p role="alert">
+            RAB dari server gagal dimuat.{' '}
+            <button type="button" onClick={() => void queryRabs.refetch()}>
+              Coba lagi
+            </button>
+          </p>
+        )}
         <div className={styles.filters}>
           <div className={styles.search}>
             <input
@@ -350,6 +420,38 @@ export function RabList() {
                   · {formatDate(doc.createdAt)}
                 </p>
               </div>
+              {user.role === 'admin' && !doc.server && (
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={!!syncing}
+                  onClick={() => void migrate(doc)}
+                >
+                  {syncing === doc.id ? 'Menyinkronkan…' : 'Sinkronkan RAB lokal'}
+                </button>
+              )}
+              {user.role === 'admin' && doc.server && !doc.active && (
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  disabled={!!syncing}
+                  onClick={() => void activate(doc)}
+                >
+                  Aktifkan versi ini
+                </button>
+              )}
+              {user.role === 'admin' && doc.server && !doc.source && (
+                <label className={styles.secondaryButton} htmlFor={'restore-' + doc.id}>
+                  Unggah ulang sumber
+                  <input
+                    type="file"
+                    id={'restore-' + doc.id}
+                    accept=".pdf,.csv,.xlsx"
+                    disabled={!!syncing}
+                    onInput={(event) => void restore(doc, event.currentTarget.files?.[0])}
+                  />
+                </label>
+              )}
               <Link
                 className={styles.secondaryButton}
                 to={link(`/requests/rab/${doc.id}`)}

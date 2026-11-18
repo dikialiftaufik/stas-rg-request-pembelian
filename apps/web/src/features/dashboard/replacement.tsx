@@ -1,28 +1,33 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/ui/field';
 import { useDemo } from '../demo/use-demo';
-import { replacementBlocked, scopedRequests, syncSingleRequestFromServer } from '../demo/store';
-import { fetchRequestByIdApi, proposeReplacementApi, respondReplacementApi } from '../requests/api';
+import { scopedRequests, syncSingleRequestFromServer } from '../demo/store';
 import {
-  replacementInputSchema,
-  formatMoney,
-  formatDate,
-  requestTotal,
-  statusLabelMap,
-} from '../demo/model';
-import type { DemoRequest, ReplacementInput } from '../demo/model';
+  openReplacementCase,
+  replacementTaskForActor,
+  isPurchaseBlocked,
+} from '../demo/purchase-policy';
+import {
+  fetchRequestByIdApi,
+  proposeReplacementApi,
+  respondReplacementApi,
+  requestReplacementCaseApi,
+} from '../requests/api';
+import { replacementInputSchema, formatMoney, formatDate, requestTotal } from '../demo/model';
+import type { DemoRequest } from '../demo/model';
 import { RecordCard, RecordPage, UnavailablePage } from './record-page';
 import { useRecordNavigation, useUnsavedChanges, recordDestination } from './record-navigation';
 import { Field } from './shared';
-import { fieldAttributes } from './form-utils';
-import { pendingReplacement } from '../demo/replacement-review';
 import styles from './dashboard.module.css';
 
+const taskLabels = new Map([
+  ['request', 'Barang tidak tersedia / Minta link baru'],
+  ['propose', 'Ajukan link baru'],
+  ['review', 'Tinjau link pengganti'],
+]);
 export function ReplacementBranch({
   request,
   allowActions = true,
@@ -32,70 +37,35 @@ export function ReplacementBranch({
 }) {
   const { user } = useDemo();
   const { link } = useRecordNavigation('/requests');
-  const latest = request.replacements.at(-1);
-  const eligible = ['approved', 'ordered'].includes(request.status);
-  const blocked = replacementBlocked(request);
+  const current = openReplacementCase(request);
+  const task = replacementTaskForActor(request, user);
+  const blocked = isPurchaseBlocked(request);
   return (
-    <>
-      {latest ? (
-        <section
-          className={styles.replacementBranch}
-          aria-label="Penawaran pengganti"
-          data-pending={blocked}
-          data-origin={latest.originStatus}
+    <section
+      className={styles.replacementBranch}
+      aria-label="Penawaran pengganti"
+      data-pending={blocked}
+    >
+      <h3>Link pengganti</h3>
+      <p>
+        {current?.status === 'awaiting_link'
+          ? 'Pengaju perlu mengirim link baru. Pembelian dijeda.'
+          : current?.status === 'awaiting_review'
+            ? 'Link pengganti menunggu tinjauan. Pembelian dijeda.'
+            : blocked
+              ? 'Tuntaskan penawaran sebelumnya untuk melanjutkan pembelian.'
+              : 'Jika barang tidak tersedia, Admin meminta Pengaju mengajukan link baru.'}
+      </p>
+      {current && <p>Alasan: {current.reason}</p>}
+      {allowActions && task && (
+        <Link
+          className={styles.secondaryButton}
+          to={link('/requests/' + request.id + '/replacement')}
         >
-          <span className={styles.hint}>
-            Cabang dari tahap {statusLabelMap.get(latest.originStatus)}
-          </span>
-          <h3>Penawaran pengganti</h3>
-          {latest.status !== 'accepted' && (
-            <ol className={styles.branchSteps}>
-              <li>Link baru dari penjual</li>
-              <li {...(latest.status === 'pending' ? { 'aria-current': 'step' as const } : {})}>
-                {latest.status === 'pending'
-                  ? 'Menunggu tinjauan Pengaju'
-                  : latest.status === 'rejected'
-                    ? 'Alternatif lain diperlukan'
-                    : 'Disetujui Pengaju'}
-              </li>
-              <li>{blocked ? 'Pembelian dijeda' : 'Kembali ke proses pembelian'}</li>
-            </ol>
-          )}
-          <p>
-            {latest.status === 'pending'
-              ? 'Pengaju perlu memeriksa tautan dan harga pengganti. Admin belum dapat melanjutkan tahap pembelian.'
-              : latest.status === 'rejected'
-                ? 'Admin perlu mengirim alternatif baru sesuai alasan Pengaju. Tahap pembelian belum dapat dilanjutkan.'
-                : 'Penawaran sudah diterapkan. Admin dapat melanjutkan tahap pembelian secara manual.'}
-          </p>
-          {latest.status === 'rejected' && <p>Alasan Pengaju: {latest.response}</p>}
-          {allowActions && (
-            <Link
-              className={styles.secondaryButton}
-              to={link(`/requests/${request.id}/replacement`)}
-            >
-              {latest.status === 'pending' && user?.role === 'pengaju'
-                ? 'Tinjau penawaran'
-                : latest.status === 'rejected' && user?.role === 'admin'
-                  ? 'Ajukan alternatif lain'
-                  : 'Lihat penawaran'}
-            </Link>
-          )}
-        </section>
-      ) : (
-        eligible && (
-          <p className={styles.hint}>
-            Biasanya pembelian dilanjutkan ke tahap berikutnya. Jika penjual memberikan link barang
-            pengganti, Admin mengirim penawaran untuk ditinjau Pengaju.
-          </p>
-        )
-      )}
-      {allowActions && eligible && user?.role === 'admin' && !blocked && (
-        <Link className={styles.secondaryButton} to={link(`/requests/${request.id}/replacement`)}>
-          Ajukan link pengganti
+          {taskLabels.get(task)!}
         </Link>
       )}
-      {request.replacements.length > 0 && (
+      {!!request.replacements.length && (
         <details className={styles.history}>
           <summary>Riwayat penawaran pengganti ({request.replacements.length})</summary>
           <ol>
@@ -105,141 +75,154 @@ export function ReplacementBranch({
                   {proposal.status === 'pending'
                     ? 'Menunggu tinjauan'
                     : proposal.status === 'accepted'
-                      ? 'Disetujui Pengaju'
-                      : 'Meminta alternatif lain'}{' '}
+                      ? 'Disetujui'
+                      : 'Perlu perbaikan'}{' '}
                   · {formatDate(proposal.createdAt)}
                 </strong>
+                <span>
+                  Diajukan {proposal.proposedByRole === 'pengaju' ? 'Pengaju' : 'Admin (alur lama)'}
+                </span>
                 <a className={styles.textLink} href={proposal.url} target="_blank" rel="noreferrer">
-                  Buka penawaran pengganti
+                  Buka link pengganti
                 </a>
                 <span>
-                  {formatMoney(proposal.previousUnitPrice)} menjadi{' '}
-                  {formatMoney(proposal.unitPrice)} per {request.unit}
+                  {formatMoney(proposal.previousUnitPrice)} → {formatMoney(proposal.unitPrice)} per{' '}
+                  {request.unit}
                 </span>
                 <p>{proposal.reason}</p>
                 {proposal.response && <p>Tanggapan: {proposal.response}</p>}
-                {proposal.respondedAt && <span>Ditanggapi {formatDate(proposal.respondedAt)}</span>}
               </li>
             ))}
           </ol>
         </details>
       )}
-    </>
+      {!!request.replacementCases?.length && (
+        <details className={styles.history}>
+          <summary>Riwayat permintaan link</summary>
+          <ol>
+            {request.replacementCases.toReversed().map((entry) => (
+              <li key={entry.id}>
+                <strong>{formatDate(entry.requestedAt)}</strong>
+                <p>{entry.reason}</p>
+                <span>
+                  {entry.status === 'resolved'
+                    ? 'Selesai'
+                    : entry.status === 'cancelled'
+                      ? 'Dibatalkan'
+                      : entry.status === 'awaiting_link'
+                        ? 'Menunggu link'
+                        : 'Menunggu tinjauan'}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
   );
 }
-
 export function ReplacementPage() {
   const { data, user } = useDemo();
   const { requestId } = useParams();
   const { back } = useRecordNavigation('/requests');
-  const requestQuery = useQuery({
+  const query = useQuery({
     queryKey: ['requests', 'detail', requestId],
     queryFn: () => fetchRequestByIdApi(requestId ?? ''),
-    enabled: Boolean(user && requestId),
+    enabled: !!user && !!requestId,
   });
   useEffect(() => {
-    if (requestQuery.data) {
-      syncSingleRequestFromServer(requestQuery.data);
-    }
-  }, [requestQuery.data]);
+    if (query.data) syncSingleRequestFromServer(query.data);
+  }, [query.data]);
   const request =
-    requestQuery.data ??
+    query.data ??
     (user ? scopedRequests(data, user).find((row) => row.id === requestId) : undefined);
-  if (requestQuery.isLoading && !request) {
-    return (
-      <p className="p-6 text-sm" role="status">
-        Memuat penawaran…
-      </p>
-    );
-  }
+  if (query.isLoading && !request) return <p role="status">Memuat link pengganti…</p>;
   if (!request || !user) return <UnavailablePage back={back} />;
-  return <ReplacementEditor key={request.id} request={request} />;
+  return <ReplacementEditor key={request.id + ':' + request.revision} request={request} />;
 }
-
 function ReplacementEditor({ request }: { request: DemoRequest }) {
   const { user } = useDemo();
-  const queryClient = useQueryClient();
-  const { back } = useRecordNavigation(`/requests/${request.id}`);
+  const client = useQueryClient();
   const navigate = useNavigate();
-  const [revision] = useState(request.revision);
+  const { back } = useRecordNavigation('/requests/' + request.id);
+  const task = replacementTaskForActor(request, user);
+  const current = openReplacementCase(request);
+  const proposal = request.replacements.at(-1);
+  const [url, setUrl] = useState(request.url);
+  const [price, setPrice] = useState(request.unitPrice);
+  const [reason, setReason] = useState('');
   const [response, setResponse] = useState('');
-  const [responding, setResponding] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const responseError = error.startsWith('Jelaskan alasan') ? error : undefined;
-  const {
-    register,
-    control,
-    handleSubmit,
-    formState: { errors, isDirty, isSubmitting },
-  } = useForm<ReplacementInput>({
-    resolver: zodResolver(replacementInputSchema),
-    defaultValues: { url: request.url, unitPrice: request.unitPrice, reason: '' },
-  });
-  const proposedPrice = useWatch({ control, name: 'unitPrice' });
-  const validPrice = replacementInputSchema.shape.unitPrice.safeParse(proposedPrice).success;
-  const latest = request.replacements.at(-1);
-  const eligible = ['approved', 'ordered'].includes(request.status);
-  const mayPropose = user?.role === 'admin' && eligible && latest?.status !== 'pending';
-  const mayRespond = !!pendingReplacement(request, user);
   const { guard, markSaved } = useUnsavedChanges(
-    (mayPropose && isDirty) || (mayRespond && !!response),
-    isSubmitting || responding,
+    url !== request.url || price !== request.unitPrice || !!reason || !!response || confirmed,
+    saving,
   );
-  function saved(message: string) {
-    markSaved();
-    toast.success(message);
-    void navigate(recordDestination(`/requests/${request.id}`, back), {
-      replace: true,
-    });
-  }
-  const submit = handleSubmit(async (values) => {
+  async function perform(decision?: 'accepted' | 'rejected') {
+    if (saving) return;
     setError('');
-    try {
-      const updated = await proposeReplacementApi(request.id, {
-        ...values,
-        expectedRevision: revision,
-      });
-      syncSingleRequestFromServer(updated);
-      await queryClient.invalidateQueries({ queryKey: ['requests'] });
-      saved('Penawaran dikirim untuk ditinjau Pengaju.');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Penawaran gagal disimpan. Coba lagi.');
-    }
-  });
-  async function respond(decision: 'accepted' | 'rejected') {
-    if (!latest || responding) return;
-    setError('');
-    if (decision === 'rejected' && !response.trim()) {
-      setError('Jelaskan alasan meminta alternatif lain.');
-      document.getElementById('replacement-response')?.focus();
+    if ((task === 'request' && !reason.trim()) || (decision === 'rejected' && !response.trim())) {
+      setError('Jelaskan alasan terlebih dahulu.');
       return;
     }
-    setResponding(true);
+    if (task === 'request' && request.status === 'ordered' && !confirmed) {
+      setError('Konfirmasi bahwa pesanan awal tidak dapat dipenuhi.');
+      return;
+    }
+    const values = replacementInputSchema.safeParse({ url, unitPrice: price, reason });
+    if (task === 'propose' && !values.success) {
+      setError(values.error.issues[0]?.message ?? 'Periksa link dan harga.');
+      return;
+    }
+    setSaving(true);
     try {
-      const updated = await respondReplacementApi(request.id, latest.id, {
-        decision,
-        response,
-        expectedRevision: revision,
-      });
+      let updated: DemoRequest;
+      if (task === 'request')
+        updated = await requestReplacementCaseApi(request.id, {
+          reason: reason.trim(),
+          expectedRevision: request.revision,
+          confirmOriginalOrderUnavailable: confirmed,
+        });
+      else if (task === 'propose' && current && values.success)
+        updated = await proposeReplacementApi(request.id, {
+          ...values.data,
+          caseId: current.id,
+          expectedRevision: request.revision,
+        });
+      else if (task === 'review' && proposal && decision)
+        updated = await respondReplacementApi(request.id, proposal.id, {
+          decision,
+          response,
+          expectedRevision: request.revision,
+        });
+      else throw new Error('Tugas ini tidak lagi tersedia. Muat ulang halaman.');
       syncSingleRequestFromServer(updated);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['requests'] }),
-        queryClient.invalidateQueries({ queryKey: ['research-types'] }),
+        client.invalidateQueries({ queryKey: ['requests'] }),
+        client.invalidateQueries({ queryKey: ['research-types'] }),
+        client.invalidateQueries({ queryKey: ['purchase-summary'] }),
       ]);
-      saved(
-        decision === 'accepted'
-          ? 'Penawaran disetujui. Admin dapat melanjutkan pembelian.'
-          : 'Permintaan alternatif dikirim kepada Admin.',
+      markSaved();
+      toast.success(
+        task === 'propose'
+          ? 'Link baru dikirim untuk ditinjau Admin.'
+          : task === 'request'
+            ? 'Permintaan link baru dikirim kepada Pengaju.'
+            : decision === 'accepted'
+              ? 'Link disetujui. Pembelian dapat dilanjutkan.'
+              : 'Permintaan perbaikan dikirim.',
       );
+      void navigate(recordDestination('/requests/' + request.id, back), { replace: true });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Tanggapan gagal disimpan. Coba lagi.');
+      setError(cause instanceof Error ? cause.message : 'Perubahan gagal disimpan. Coba lagi.');
     } finally {
-      setResponding(false);
+      setSaving(false);
     }
   }
   return (
     <RecordPage
-      title="Penawaran pengganti"
+      title="Link pengganti"
       back={back}
       aside={
         <RecordCard title="Barang tetap">
@@ -249,231 +232,203 @@ function ReplacementEditor({ request }: { request: DemoRequest }) {
           </p>
           <p>Nilai saat ini: {formatMoney(requestTotal(request))}</p>
           <p className={styles.hint}>
-            Nama, jumlah, dan satuan tetap. Tautan dan harga baru diterapkan setelah Pengaju
-            menyetujui.
+            Nama, jumlah, satuan, dan sumber RAB tetap. Link dan harga baru diterapkan setelah
+            review.
           </p>
         </RecordCard>
       }
     >
-      <RecordCard
-        title={mayPropose ? 'Ajukan link pengganti' : 'Periksa penawaran'}
-        description="Bandingkan tautan dan harga sebelum melanjutkan pembelian."
-      >
-        {mayPropose ? (
-          <form noValidate autoComplete="off" onSubmit={(event) => void submit(event)}>
+      <RecordCard title={task ? taskLabels.get(task)! : 'Informasi link pengganti'}>
+        {task === 'request' && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void perform();
+            }}
+          >
             <FieldGroup>
-              <p>
-                Tautan sebelumnya:{' '}
-                {request.url ? (
-                  <a
-                    className={styles.textLink}
-                    href={request.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Buka tautan sebelumnya
-                  </a>
-                ) : (
-                  'Belum ada tautan'
-                )}
-              </p>
-              <p>
-                Harga sebelumnya: {formatMoney(request.unitPrice)} per {request.unit}
-              </p>
-              <Field id="replacement-url" label="Tautan pengganti" error={errors.url?.message}>
-                <input
-                  {...register('url')}
-                  {...fieldAttributes('replacement-url', errors.url?.message)}
-                  type="url"
-                  required
-                />
-              </Field>
-              <Field
-                id="replacement-price"
-                label="Harga satuan pengganti (Rp)"
-                error={errors.unitPrice?.message}
-              >
-                <input
-                  {...register('unitPrice')}
-                  {...fieldAttributes('replacement-price', errors.unitPrice?.message)}
-                  inputMode="decimal"
-                  required
-                />
-              </Field>
-              <p aria-live="polite">
-                Total pengganti:{' '}
-                {validPrice
-                  ? formatMoney(
-                      requestTotal({ unitPrice: proposedPrice, quantity: request.quantity }),
-                    )
-                  : 'Lengkapi harga yang valid'}
-              </p>
-              <Field
-                id="replacement-reason"
-                label="Alasan penggantian"
-                error={errors.reason?.message}
-              >
+              <Field id="unavailable-reason" label="Alasan barang tidak tersedia">
                 <textarea
-                  {...register('reason')}
-                  {...fieldAttributes('replacement-reason', errors.reason?.message)}
+                  id="unavailable-reason"
+                  value={reason}
+                  onInput={(e) => setReason(e.currentTarget.value)}
+                  maxLength={2000}
+                  required
+                />
+              </Field>
+              {request.status === 'ordered' && (
+                <label htmlFor="confirm-original-order">
+                  <input
+                    id="confirm-original-order"
+                    type="checkbox"
+                    checked={confirmed}
+                    onInput={(e) => setConfirmed(e.currentTarget.checked)}
+                    required
+                  />{' '}
+                  Pesanan awal tidak dapat dipenuhi dan tidak akan menimbulkan pemesanan ganda.
+                </label>
+              )}
+              {error && (
+                <p className={styles.formError} role="alert">
+                  {error}
+                </p>
+              )}
+              <button className={styles.primaryButton} disabled={saving} aria-busy={saving}>
+                {saving ? 'Mengirim…' : 'Minta link baru dari Pengaju'}
+              </button>
+            </FieldGroup>
+          </form>
+        )}
+        {task === 'propose' && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void perform();
+            }}
+          >
+            <FieldGroup>
+              <p>Alasan Admin: {current?.reason}</p>
+              {proposal?.status === 'rejected' && (
+                <p>Perbaikan yang diminta: {proposal.response}</p>
+              )}
+              <Field id="replacement-url" label="Tautan pengganti">
+                <input
+                  id="replacement-url"
+                  type="url"
+                  value={url}
+                  onInput={(e) => setUrl(e.currentTarget.value)}
+                  required
+                />
+              </Field>
+              <Field id="replacement-price" label="Harga satuan pengganti (Rp)">
+                <input
+                  id="replacement-price"
+                  inputMode="decimal"
+                  value={price}
+                  onInput={(e) => setPrice(e.currentTarget.value)}
+                  required
+                />
+              </Field>
+              <Field id="replacement-reason" label="Alasan penggantian">
+                <textarea
+                  id="replacement-reason"
+                  value={reason}
+                  onInput={(e) => setReason(e.currentTarget.value)}
                   maxLength={2000}
                   required
                 />
               </Field>
               {error && (
-                <p role="alert" className={styles.formError}>
+                <p className={styles.formError} role="alert">
                   {error}
                 </p>
               )}
-              <button type="submit" className={styles.primaryButton} disabled={isSubmitting}>
-                Kirim untuk ditinjau Pengaju
+              <button className={styles.primaryButton} disabled={saving} aria-busy={saving}>
+                {saving ? 'Mengirim…' : 'Kirim link untuk ditinjau Admin'}
               </button>
             </FieldGroup>
           </form>
-        ) : latest ? (
-          <>
-            {mayRespond && (
-              <p className={styles.reviewGuidance}>
-                Pembelian dijeda sampai Anda menanggapi penawaran ini.
-              </p>
-            )}
+        )}
+        {task === 'review' && proposal && (
+          <FieldGroup>
+            <p>
+              {proposal.proposedByRole === 'pengaju'
+                ? 'Link diajukan Pengaju.'
+                : 'Penawaran Admin dari alur lama; ditinjau Pengaju pemilik.'}
+            </p>
             <div className={styles.offerComparison}>
-              <section aria-label="Penawaran sebelumnya">
+              <section>
                 <h3>Penawaran sebelumnya</h3>
-                <dl className={styles.summaryValues}>
-                  <div>
-                    <dt>Harga satuan</dt>
-                    <dd>{formatMoney(latest.previousUnitPrice)}</dd>
-                  </div>
-                  <div>
-                    <dt>Jumlah</dt>
-                    <dd>
-                      {request.quantity} {request.unit}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Total sebelumnya</dt>
-                    <dd>
-                      {formatMoney(
-                        requestTotal({
-                          unitPrice: latest.previousUnitPrice,
-                          quantity: request.quantity,
-                        }),
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-                {latest.previousUrl ? (
+                <p>
+                  {formatMoney(proposal.previousUnitPrice)} per {request.unit}
+                </p>
+                <p>
+                  Total:{' '}
+                  {formatMoney(
+                    requestTotal({
+                      quantity: request.quantity,
+                      unitPrice: proposal.previousUnitPrice,
+                    }),
+                  )}
+                </p>
+                {proposal.previousUrl && (
                   <a
-                    className={styles.textLink}
-                    href={latest.previousUrl}
+                    href={proposal.previousUrl}
                     target="_blank"
                     rel="noreferrer"
+                    className={styles.textLink}
                   >
-                    Buka tautan sebelumnya
+                    Buka link sebelumnya
                   </a>
-                ) : (
-                  <p className={styles.hint}>Tautan sebelumnya belum dicatat.</p>
                 )}
               </section>
-              <section aria-label="Penawaran pengganti">
-                <h3>Penawaran pengganti</h3>
-                <dl className={styles.summaryValues}>
-                  <div>
-                    <dt>Harga satuan</dt>
-                    <dd>{formatMoney(latest.unitPrice)}</dd>
-                  </div>
-                  <div>
-                    <dt>Jumlah</dt>
-                    <dd>
-                      {request.quantity} {request.unit}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Total pengganti</dt>
-                    <dd>
-                      {formatMoney(
-                        requestTotal({ unitPrice: latest.unitPrice, quantity: request.quantity }),
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-                <a className={styles.textLink} href={latest.url} target="_blank" rel="noreferrer">
-                  Buka tautan pengganti
+              <section>
+                <h3>Link pengganti</h3>
+                <p>
+                  {formatMoney(proposal.unitPrice)} per {request.unit}
+                </p>
+                <p>
+                  Total:{' '}
+                  {formatMoney(
+                    requestTotal({ quantity: request.quantity, unitPrice: proposal.unitPrice }),
+                  )}
+                </p>
+                <a href={proposal.url} target="_blank" rel="noreferrer" className={styles.textLink}>
+                  Buka link pengganti
                 </a>
               </section>
             </div>
-            <p className={styles.offerDifference}>
+            <p>Alasan: {proposal.reason}</p>
+            <p>
               Selisih total:{' '}
-              <strong>
-                {formatMoney(
-                  requestTotal({ unitPrice: latest.unitPrice, quantity: request.quantity }).minus(
-                    requestTotal({
-                      unitPrice: latest.previousUnitPrice,
-                      quantity: request.quantity,
-                    }),
-                  ),
-                )}
-              </strong>{' '}
-              (
-              {requestTotal({ unitPrice: latest.unitPrice, quantity: 1 }).eq(
-                latest.previousUnitPrice,
-              )
-                ? 'harga tetap'
-                : requestTotal({ unitPrice: latest.unitPrice, quantity: 1 }).gt(
-                      latest.previousUnitPrice,
-                    )
-                  ? 'lebih tinggi'
-                  : 'lebih rendah'}
-              )
+              {formatMoney(
+                requestTotal({ quantity: request.quantity, unitPrice: proposal.unitPrice }).minus(
+                  requestTotal({
+                    quantity: request.quantity,
+                    unitPrice: proposal.previousUnitPrice,
+                  }),
+                ),
+              )}
             </p>
-            <p>Alasan Admin: {latest.reason}</p>
-            {mayRespond && (
-              <FieldGroup>
-                <Field
-                  id="replacement-response"
-                  label="Alasan meminta alternatif lain (wajib jika tidak setuju)"
-                  error={responseError}
-                >
-                  <textarea
-                    {...fieldAttributes('replacement-response', responseError)}
-                    value={response}
-                    maxLength={2000}
-                    onInput={(event) => setResponse(event.currentTarget.value)}
-                  />
-                </Field>
-                {error && !responseError && (
-                  <p role="alert" className={styles.formError}>
-                    {error}
-                  </p>
-                )}
-                <div className={styles.dialogActions}>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    disabled={responding}
-                    onClick={() => void respond('rejected')}
-                  >
-                    {responding ? 'Memproses…' : 'Minta alternatif lain'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    disabled={responding}
-                    onClick={() => void respond('accepted')}
-                  >
-                    {responding ? 'Memproses…' : 'Setujui penawaran'}
-                  </button>
-                </div>
-              </FieldGroup>
+            <Field
+              id="replacement-response"
+              label="Alasan meminta perbaikan (wajib jika tidak setuju)"
+            >
+              <textarea
+                id="replacement-response"
+                value={response}
+                onInput={(e) => setResponse(e.currentTarget.value)}
+                maxLength={2000}
+              />
+            </Field>
+            {error && (
+              <p className={styles.formError} role="alert">
+                {error}
+              </p>
             )}
-          </>
-        ) : (
-          <p>Belum ada penawaran pengganti untuk barang ini.</p>
+            <div className={styles.dialogActions}>
+              <button
+                className={styles.secondaryButton}
+                disabled={saving}
+                onClick={() => void perform('rejected')}
+              >
+                Minta perbaikan
+              </button>
+              <button
+                className={styles.primaryButton}
+                disabled={saving}
+                onClick={() => void perform('accepted')}
+              >
+                {saving ? 'Menyimpan…' : 'Setujui link baru'}
+              </button>
+            </div>
+          </FieldGroup>
         )}
-        {!eligible && (
-          <p className={styles.hint}>
-            Penawaran baru tersedia pada tahap Disetujui atau Sudah Dipesan.
+        {!task && (
+          <p>
+            {isPurchaseBlocked(request)
+              ? 'Pembelian dijeda; menunggu tindakan pihak terkait.'
+              : 'Tidak ada tindakan penggantian yang diperlukan.'}
           </p>
         )}
       </RecordCard>

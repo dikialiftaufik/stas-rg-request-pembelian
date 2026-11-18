@@ -1,3 +1,4 @@
+import { PurchaseAnalyticsService } from './purchase-analytics.service';
 import {
   Body,
   Controller,
@@ -29,6 +30,7 @@ import {
   importPurchaseRequestsSchema,
   markNotificationsReadSchema,
   proposeReplacementSchema,
+  requestReplacementCaseSchema,
   respondReplacementSchema,
   revisionBodySchema,
   saveInvoiceMetadataSchema,
@@ -60,6 +62,7 @@ export class PurchaseRequestsController {
   constructor(
     @Inject(PurchaseRequestsService)
     private readonly purchaseRequestsService: PurchaseRequestsService,
+    @Inject(PurchaseAnalyticsService) private readonly analytics: PurchaseAnalyticsService,
   ) {}
 
   @Get()
@@ -86,6 +89,12 @@ export class PurchaseRequestsController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<{ data: PurchaseRequestImportResult }> {
     return { data: await this.purchaseRequestsService.importByAdmin(dto, actor) };
+  }
+
+  @Get('summary')
+  @Roles('admin', 'pengaju')
+  summary(@CurrentUser() actor: AuthenticatedUser) {
+    return this.analytics.summaryForActor(actor);
   }
 
   @Get(':id')
@@ -197,19 +206,30 @@ export class PurchaseRequestsController {
     response.end(file.content);
   }
 
-  @Post(':id/replacements')
+  @Post(':id/replacement-cases')
   @Roles('admin')
+  async requestReplacement(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(requestReplacementCaseSchema))
+    dto: { reason: string; expectedRevision: number; confirmOriginalOrderUnavailable: boolean },
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return { data: await this.purchaseRequestsService.requestReplacementByAdmin(id, dto, actor) };
+  }
+
+  @Post(':id/replacements')
+  @Roles('pengaju')
   @HttpCode(HttpStatus.CREATED)
   async proposeReplacement(
     @Param('id') id: string,
     @Body(new ZodValidationPipe(proposeReplacementSchema)) dto: ProposeReplacementDto,
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<{ data: PurchaseRequestItem }> {
-    return { data: await this.purchaseRequestsService.proposeReplacementByAdmin(id, dto, actor) };
+    return { data: await this.purchaseRequestsService.proposeReplacementByPengaju(id, dto, actor) };
   }
 
   @Post(':id/replacements/:proposalId/respond')
-  @Roles('pengaju')
+  @Roles('admin', 'pengaju')
   @HttpCode(HttpStatus.OK)
   async respondReplacement(
     @Param('id') id: string,
@@ -218,12 +238,7 @@ export class PurchaseRequestsController {
     @CurrentUser() actor: AuthenticatedUser,
   ): Promise<{ data: PurchaseRequestItem }> {
     return {
-      data: await this.purchaseRequestsService.respondReplacementByPengaju(
-        id,
-        proposalId,
-        dto,
-        actor,
-      ),
+      data: await this.purchaseRequestsService.reviewReplacementByAdmin(id, proposalId, dto, actor),
     };
   }
 }

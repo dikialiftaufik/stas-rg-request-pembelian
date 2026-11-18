@@ -1,7 +1,10 @@
+import Decimal from 'decimal.js';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { handlers } from '../mocks/handlers';
 import { createDemoFixture } from './demo-fixture';
+import { rabItemInputSchema } from '../features/demo/model';
+import { z } from 'zod';
 import type { DemoSnapshot } from '../features/demo/model';
 
 let snapshot = createDemoFixture();
@@ -78,6 +81,107 @@ export const apiServer = setupServer(
       meta: {
         total: snapshot.users.length,
         summary: { totalAdmins: 1, totalPengaju: snapshot.users.length - 1, totalInactive: 0 },
+      },
+    });
+  }),
+  http.post('*/api/v1/rabs', async ({ request }) => {
+    const user = sessionUser();
+    if (!user) return unauthorized();
+    if (user.role !== 'admin')
+      return HttpResponse.json({ message: 'Akses ditolak.' }, { status: 403 });
+    const form = await request.formData();
+    const metadata = form.get('metadata');
+    if (typeof metadata !== 'string')
+      return HttpResponse.json({ message: 'Metadata diperlukan.' }, { status: 400 });
+    const raw = JSON.parse(metadata) as unknown;
+    const input = z
+      .object({ researchId: z.string(), name: z.string(), items: z.array(rabItemInputSchema) })
+      .parse(raw);
+    const file = form.get('file');
+    if (!file || typeof file === 'string')
+      return HttpResponse.json({ message: 'File diperlukan.' }, { status: 400 });
+    const at = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const doc = {
+      id,
+      ...input,
+      version:
+        Math.max(
+          0,
+          ...snapshot.rabDocuments
+            .filter((doc) => doc.researchId === input.researchId)
+            .map((doc) => doc.version),
+        ) + 1,
+      active: true,
+      server: true,
+      sourceKind: 'upload' as const,
+      createdAt: at,
+      createdBy: user.id,
+      source: {
+        id: 'file-' + id,
+        sessionId: 'server',
+        name: file.name,
+        mime: file.type || 'text/csv',
+        size: file.size,
+        uploadedAt: at,
+        uploadedBy: user.id,
+      },
+      items: input.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
+    };
+    snapshot = {
+      ...snapshot,
+      rabDocuments: [
+        ...snapshot.rabDocuments.map((doc) =>
+          doc.researchId === input.researchId ? { ...doc, active: false } : doc,
+        ),
+        doc,
+      ],
+    };
+    return HttpResponse.json({ data: doc }, { status: 201 });
+  }),
+  http.get('*/api/v1/rabs', () => {
+    const user = sessionUser();
+    if (!user) return unauthorized();
+    return HttpResponse.json({
+      data: snapshot.rabDocuments
+        .filter((doc) => user.role === 'admin' || user.researchIds.includes(doc.researchId))
+        .map((doc) => ({ ...doc, server: true })),
+    });
+  }),
+  http.get('*/api/v1/requests/summary', () => {
+    const user = sessionUser();
+    if (!user) return unauthorized();
+    const own = snapshot.requests.filter(
+      (row) => !row.deleted && (user.role === 'admin' || row.ownerId === user.id),
+    );
+    const docs = snapshot.rabDocuments.filter(
+      (doc) => doc.active && user.researchIds.includes(doc.researchId),
+    );
+    const totalRab = docs
+      .flatMap((doc) => doc.items)
+      .reduce(
+        (sum, item) => sum.plus(new Decimal(item.unitPrice).times(item.quantity)),
+        new Decimal(0),
+      );
+    const purchased = own.filter((row) =>
+      ['ordered', 'in_transit', 'delivered', 'completed'].includes(row.status),
+    );
+    const sum = (kind: 'rab' | 'non_rab' | null) =>
+      purchased
+        .filter((row) => (row.purchaseKind ?? null) === kind)
+        .reduce((sum, row) => sum.plus(row.invoice?.amount ?? 0), new Decimal(0))
+        .toFixed(2);
+    return HttpResponse.json({
+      data: {
+        cancelledCount: own.filter((row) => row.status === 'cancelled').length,
+        totalRab: totalRab.toFixed(2),
+        rabPurchases: sum('rab'),
+        nonRabPurchases: sum('non_rab'),
+        rabAvailable: docs.length > 0,
+        missingInvoiceCount: purchased.filter((row) => !row.invoice?.amount).length,
+        unclassifiedCount: purchased.filter((row) => !row.purchaseKind).length,
+        unclassifiedAmount: sum(null),
+        generatedAt: new Date().toISOString(),
       },
     });
   }),

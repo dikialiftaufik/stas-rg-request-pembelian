@@ -51,6 +51,24 @@ async function installApi(page: Page) {
           meta: { total: 1, summary: { totalAdmins: 1, totalPengaju: 0, totalInactive: 0 } },
         },
       });
+    } else if (path.endsWith('/rabs')) {
+      await route.fulfill({ json: { data: [] } });
+    } else if (path.endsWith('/requests/summary')) {
+      await route.fulfill({
+        json: {
+          data: {
+            cancelledCount: 0,
+            totalRab: '0',
+            rabPurchases: '0',
+            nonRabPurchases: '0',
+            rabAvailable: false,
+            missingInvoiceCount: 0,
+            unclassifiedCount: 0,
+            unclassifiedAmount: '0',
+            generatedAt: new Date().toISOString(),
+          },
+        },
+      });
     } else if (path.endsWith('/requests')) {
       await route.fulfill({
         json: { data: [], meta: { total: 0, participants: [user], notifications: [] } },

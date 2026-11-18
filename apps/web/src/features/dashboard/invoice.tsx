@@ -95,7 +95,10 @@ export function InvoiceContent({ request }: { request: DemoRequest }) {
       syncSingleRequestFromServer(updated);
       setExpected(updated.invoice?.updatedAt ?? null);
       setExpectedRevision(updated.revision);
-      await queryClient.invalidateQueries({ queryKey: ['requests'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+      ]);
       markSaved();
       toast.success('Invoice berhasil disimpan.');
       setEditing(false);

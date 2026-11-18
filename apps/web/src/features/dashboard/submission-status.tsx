@@ -47,14 +47,14 @@ export function SubmissionStatusCell({ request }: { request: DemoRequest }) {
             type="button"
             className={styles.submissionTrigger}
             disabled={saving}
-            aria-label={`Status pengajuan ${request.item}: ${label}`}
+            aria-label={`Status pelaporan ${request.item}: ${label}`}
           >
             {label}
           </button>
         </Badge>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" aria-label={`Status pengajuan ${request.item}`}>
-        <DropdownMenuLabel>Status pengajuan</DropdownMenuLabel>
+      <DropdownMenuContent align="start" aria-label={`Status pelaporan ${request.item}`}>
+        <DropdownMenuLabel>Status pelaporan</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={request.submissionStatus}
           onValueChange={(value) => {
@@ -70,13 +70,16 @@ export function SubmissionStatusCell({ request }: { request: DemoRequest }) {
                 syncSingleRequestFromServer(updated);
                 setExpected(updated.submissionStatus);
                 setExpectedRevision(updated.revision);
-                await queryClient.invalidateQueries({ queryKey: ['requests'] });
-                toast.success(`Status pengajuan ${request.item} berhasil diperbarui.`);
+                await Promise.all([
+                  queryClient.invalidateQueries({ queryKey: ['requests'] }),
+                  queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+                ]);
+                toast.success(`Status pelaporan ${request.item} berhasil diperbarui.`);
               } catch (cause) {
                 toast.error(
                   cause instanceof Error
                     ? cause.message
-                    : 'Status pengajuan gagal disimpan. Silakan coba lagi.',
+                    : 'Status pelaporan gagal disimpan. Silakan coba lagi.',
                 );
               } finally {
                 setSaving(false);

@@ -27,7 +27,8 @@ function About() {
       </p>
       <p className="leading-7">
         Akun dan data pembelian disimpan melalui server STAS-RG dengan hak akses sesuai peran.
-        Dokumen RAB saat ini masih tersimpan di browser tempat dokumen diimpor.
+        Dokumen RAB dan sumber pengajuan tersimpan di server; dokumen lokal lama dapat disinkronkan
+        oleh Admin.
       </p>
       <Button asChild>
         <Link to="/">Kembali ke beranda</Link>

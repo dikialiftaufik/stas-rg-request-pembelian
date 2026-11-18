@@ -40,7 +40,7 @@ describe('representative purchase flow and demo catalogue', () => {
     expect(docs[0]?.researchId).toBe('smart');
     const doc = docs[0]!;
     const blob = await loadRabFile(doc.id);
-    expect(blob.size).toBe(doc.source.size);
+    expect(blob.size).toBe(doc.source!.size);
     expect(blob.type).toBe('text/csv');
     expect(demoRabCsv(doc.items)).toContain('Sensor tekanan FSR');
     expect(() => visibleRab('demo-rab-weather')).toThrow(/tidak dapat diakses/);

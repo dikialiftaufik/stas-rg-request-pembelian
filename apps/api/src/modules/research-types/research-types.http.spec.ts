@@ -36,6 +36,7 @@ describe('ResearchTypes HTTP Endpoints (/api/v1/research-types)', () => {
   let assignedUserCountByResearch = new Map<string, number>();
 
   const mockPrisma = {
+    $transaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn(mockPrisma),
     user: {
       findUnique: vi.fn(({ where }: { where: { id?: string; email?: string } }) => {
         if (where.id) {

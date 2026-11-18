@@ -54,7 +54,57 @@ vi.mock('./file-validation', () => ({
   ),
 }));
 import { getAttachment, putAttachment } from './attachment-db';
-const admin = () => loginDemo('admin@gmail.com', 'admin123');
+// These cache tests keep deterministic uploads; HTTP authorization and persistence
+// are exercised against PostgreSQL by the purchase revision integration suites.
+vi.mock('../rab/api', () => ({
+  createRabApi: vi.fn(
+    (input: {
+      researchId: string;
+      name: string;
+      file: File;
+      items: Array<{
+        name: string;
+        quantity: number;
+        unit: string;
+        unitPrice: string;
+        notes: string;
+      }>;
+    }) => {
+      const id = crypto.randomUUID();
+      const at = new Date().toISOString();
+      return Promise.resolve({
+        id,
+        researchId: input.researchId,
+        name: input.name,
+        version:
+          Math.max(
+            0,
+            ...getSnapshot()
+              .rabDocuments.filter((doc) => doc.researchId === input.researchId)
+              .map((doc) => doc.version),
+          ) + 1,
+        active: true,
+        server: true,
+        sourceKind: 'upload',
+        createdAt: at,
+        createdBy: 'demo-admin',
+        source: {
+          id: 'file-' + id,
+          sessionId: 'server',
+          name: input.file.name,
+          mime: 'text/csv',
+          size: input.file.size,
+          uploadedAt: at,
+          uploadedBy: 'demo-admin',
+        },
+        items: input.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
+      });
+    },
+  ),
+}));
+const admin = () => {
+  return loginDemo('admin@gmail.com', 'admin123');
+};
 const file = () => new File(['data'], 'invoice.png', { type: 'image/png' });
 const rab = () => ({
   researchId: 'smart',

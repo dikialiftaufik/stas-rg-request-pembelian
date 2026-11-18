@@ -726,3 +726,11 @@ Screenshot diperiksa untuk login desktop, sidebar desktop, dan drawer mobile. Pe
 | Analitik                | [analytics.ts](../../apps/web/src/features/dashboard/analytics.ts), [admin-analytics.tsx](../../apps/web/src/features/dashboard/admin-analytics.tsx), [personal-analytics.tsx](../../apps/web/src/features/dashboard/personal-analytics.tsx), [providers.tsx](../../apps/web/src/providers.tsx)                                                                                 |
 
 Rujukan eksternal: [WCAG 2.2 — W3C](https://www.w3.org/TR/WCAG22/) dan [WAI-ARIA APG — Modal Dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). Referensi eksternal digunakan untuk kriteria aksesibilitas, sedangkan nilai visual dan perilaku produk ditelusuri ke source/aset proyek.
+
+## Revisi interaksi tabel — 19 November 2026
+
+Gunakan TableFilters: tombol Filter → pencarian atribut berikon → editor nilai/operator sesuai tipe → Terapkan. Popover nonmodal mempertahankan draft sampai diterapkan; chip dapat diedit/dihapus dan Hapus semua mengosongkan filter. Aturan antaratribut memakai AND, pilihan dalam satu enum memakai OR. Operator kosong tersedia untuk nilai nullable; nominal memakai Decimal dan tanggal memakai hari WIB/date-only. URL cacat diabaikan dengan pesan; Aksi bukan atribut.
+
+Registry mencakup pembelian (termasuk recent), pengguna, barang RAB, preview impor/ekspor, dan tabel pendamping semua grafik. Tampilan memakai token ui-primary, ui-surface, ui-border, ui-hover, dan ui-danger; target sentuh mengikuti ui-control-height. Label, fokus, Escape dan pengembalian fokus wajib tersedia. Tombol X pembatalan berlabel nama barang; status Dibatalkan menggunakan ikon dan teks.
+
+Urutan akhir tabel pembelian: Barang, Pengaju/riset, Jenis (Pengaju), Jumlah, Total, Status, Diajukan, Invoice, No. invoice, Total invoice, Tanggal invoice, Status pelaporan, Aksi. Nilai invoice kosong tidak diganti estimasi/tanggal pengajuan. Grafik RAB memakai batang terpisah dan tabel angka dengan keterangan cakupan.

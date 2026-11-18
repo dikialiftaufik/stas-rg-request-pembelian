@@ -49,6 +49,23 @@ enum ReplacementProposalStatus {
   @@map("replacement_proposal_status")
 }
 
+enum PurchaseKind {
+  rab
+  non_rab
+}
+
+enum ReplacementCaseStatus {
+  awaiting_link
+  awaiting_review
+  resolved
+  cancelled
+}
+
+enum NotificationKind {
+  request
+  replacement
+}
+
 model User {
   id                  String                   @id @default(cuid())
   name                String
@@ -70,14 +87,15 @@ model User {
 }
 
 model ResearchType {
-  id                  String                   @id @default(cuid())
-  name                String                   @unique
-  description         String                   @default("")
-  allocated           Decimal                  @db.Decimal(18, 2)
-  createdAt           DateTime                 @default(now()) @map("created_at")
-  updatedAt           DateTime                 @updatedAt @map("updated_at")
-  userAssignments     UserResearchAssignment[]
-  purchaseRequests    PurchaseRequest[]
+  id               String                   @id @default(cuid())
+  name             String                   @unique
+  description      String                   @default("")
+  allocated        Decimal                  @db.Decimal(18, 2)
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @updatedAt @map("updated_at")
+  userAssignments  UserResearchAssignment[]
+  purchaseRequests PurchaseRequest[]
+  rabDocuments     RabDocument[]
 
   @@map("research_types")
 }
@@ -111,6 +129,9 @@ model PurchaseRequest {
   revision           Int                          @default(0)
   rabDocumentId      String?                      @map("rab_document_id")
   rabItemId          String?                      @map("rab_item_id")
+  purchaseKind       PurchaseKind?                @map("purchase_kind")
+  rabSourceItemId    String?                      @map("rab_source_item_id")
+  rabSourceItem      RabItem?                     @relation(fields: [rabSourceItemId], references: [id], onDelete: Restrict)
   invoiceNumber      String?                      @map("invoice_number")
   invoiceAmount      Decimal?                     @map("invoice_amount") @db.Decimal(18, 2)
   invoiceDate        String?                      @map("invoice_date")
@@ -124,6 +145,7 @@ model PurchaseRequest {
   invoiceFile        RequestInvoiceFile?
   statusHistory      RequestStatusHistory[]
   replacements       RequestReplacementProposal[]
+  replacementCases   RequestReplacementCase[]
   notifications      UserNotification[]
 
   @@index([ownerId])
@@ -151,6 +173,9 @@ model RequestStatusHistory {
 model RequestReplacementProposal {
   id                String                    @id @default(cuid())
   requestId         String                    @map("request_id")
+  caseId            String?                   @map("case_id")
+  replacementCase   RequestReplacementCase?   @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  proposedByRole    Role                      @default(pengaju) @map("proposed_by_role")
   url               String
   unitPrice         Decimal                   @map("unit_price") @db.Decimal(18, 2)
   reason            String
@@ -184,15 +209,84 @@ model RequestInvoiceFile {
 }
 
 model UserNotification {
-  id          String          @id @default(cuid())
-  recipientId String          @map("recipient_id")
-  requestId   String          @map("request_id")
-  message     String
-  read        Boolean         @default(false)
-  createdAt   DateTime        @default(now()) @map("created_at")
-  recipient   User            @relation(fields: [recipientId], references: [id], onDelete: Cascade)
-  request     PurchaseRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  id                String           @id @default(cuid())
+  recipientId       String           @map("recipient_id")
+  requestId         String           @map("request_id")
+  kind              NotificationKind @default(request)
+  proposalId        String?          @map("proposal_id")
+  replacementCaseId String?          @map("replacement_case_id")
+  message           String
+  read              Boolean          @default(false)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  recipient         User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  request           PurchaseRequest  @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@index([recipientId, createdAt])
   @@map("user_notifications")
+}
+
+model RequestReplacementCase {
+  id            String                       @id @default(cuid())
+  requestId     String                       @map("request_id")
+  originStatus  ReplacementOriginStatus      @map("origin_status")
+  reason        String
+  requestedById String                       @map("requested_by_id")
+  requestedAt   DateTime                     @default(now()) @map("requested_at")
+  status        ReplacementCaseStatus        @default(awaiting_link)
+  closedAt      DateTime?                    @map("closed_at")
+  request       PurchaseRequest              @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  proposals     RequestReplacementProposal[]
+
+  @@index([requestId, requestedAt])
+  @@map("request_replacement_cases")
+}
+
+model RabDocument {
+  id               String         @id @default(cuid())
+  researchId       String         @map("research_id")
+  name             String
+  version          Int
+  active           Boolean        @default(true)
+  createdById      String         @map("created_by_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  legacyDocumentId String?        @map("legacy_document_id")
+  legacyVersion    Int?           @map("legacy_version")
+  research         ResearchType   @relation(fields: [researchId], references: [id], onDelete: Restrict)
+  items            RabItem[]
+  source           RabSourceFile?
+
+  @@unique([researchId, version])
+  @@unique([researchId, legacyDocumentId])
+  @@map("rab_documents")
+}
+
+model RabItem {
+  id           String            @id @default(cuid())
+  documentId   String            @map("document_id")
+  name         String
+  quantity     Int
+  unit         String
+  unitPrice    Decimal           @map("unit_price") @db.Decimal(18, 2)
+  notes        String            @default("")
+  legacyItemId String?           @map("legacy_item_id")
+  document     RabDocument       @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  requests     PurchaseRequest[]
+
+  @@unique([documentId, legacyItemId])
+  @@index([documentId])
+  @@map("rab_items")
+}
+
+model RabSourceFile {
+  id           String      @id @default(cuid())
+  documentId   String      @unique @map("document_id")
+  name         String
+  mime         String
+  size         Int
+  content      Bytes
+  uploadedById String      @map("uploaded_by_id")
+  uploadedAt   DateTime    @default(now()) @map("uploaded_at")
+  document     RabDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@map("rab_source_files")
 }

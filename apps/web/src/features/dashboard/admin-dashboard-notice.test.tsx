@@ -17,11 +17,14 @@ import { testApi } from '@/test/api-server';
 async function renderDashboard(role: 'admin' | 'pengaju' = 'admin') {
   await signInTestUser(role);
   window.history.replaceState({}, '', '/dashboard');
-  return render(
+  const view = render(
     <AppProviders>
       <App />
     </AppProviders>,
   );
+  await screen.findByRole('heading', { level: 1, name: 'Dashboard', hidden: true });
+  if (role === 'admin') await screen.findByRole('dialog', { name: 'Pemberitahuan Request' });
+  return view;
 }
 function popup() {
   return screen.queryByRole('dialog', { name: 'Pemberitahuan Request' });
@@ -48,7 +51,9 @@ describe('pemberitahuan pertama sesi Admin', () => {
     const view = await renderDashboard();
     await user.click(screen.getByRole('button', { name: 'Tutup pemberitahuan' }));
     await user.click(screen.getByRole('link', { name: 'Pembelian Barang' }));
+    await screen.findByRole('heading', { level: 1, name: 'Pembelian Barang' });
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' });
     expect(popup()).not.toBeInTheDocument();
     view.unmount();
     reloadDemoState();

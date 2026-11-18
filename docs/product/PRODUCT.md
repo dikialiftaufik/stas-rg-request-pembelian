@@ -2,7 +2,7 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> Status integrasi 17 November 2026: backend e9ed457 sudah melayani akun, riset, request, invoice, penawaran dan notifikasi. Istilah demo/local persistence di bagian historis berikut menjelaskan fondasi UI lama; RAB masih lokal, sementara data server disinkronkan ke cache frontend. Lihat [SYSTEM-DESIGN.md](../architecture/SYSTEM-DESIGN.md) dan [SETUP.md](../getting-started/SETUP.md) untuk kondisi operasional terbaru. Login kini wajib melalui backend, cache sesi diverifikasi ulang, dan unit/integration frontend telah diperbaiki; suite E2E warisan dan RAB server tetap pekerjaan lanjutan.
+> Status 19 November 2026: akun, riset, request, invoice, penawaran, notifikasi, dan RAB menggunakan API PostgreSQL. Cache lokal bukan sumber autentikasi. Dokumen lokal lama dapat disinkronkan Admin.
 
 ## Platform
 
@@ -18,7 +18,7 @@ Login memakai sesi backend sesuai peran. Request melalui persetujuan, pemesanan,
 
 ## Constraints
 
-React, Vite, TypeScript, CSS Modules, Refine, React Hook Form/Zod, Decimal.js, Heroicons, Sonner dan ExcelJS. Identitas logo asli dan font lokal Plus Jakarta Sans dipertahankan. Data akun, riset, request, invoice, dan penawaran memakai API PostgreSQL. Snapshot browser adalah cache; RAB masih lokal. Cookie sesi dikelola server dan password tidak disimpan di browser.
+React, Vite, TypeScript, CSS Modules, Refine, React Hook Form/Zod, Decimal.js, Heroicons, Sonner dan ExcelJS. Identitas logo asli dan font lokal Plus Jakarta Sans dipertahankan. Data akun, riset, request, invoice, dan penawaran memakai API PostgreSQL. Snapshot browser adalah cache; RAB tersimpan di server. Cookie sesi dikelola server dan password tidak disimpan di browser.
 
 ## Confirmed decisions
 
@@ -30,7 +30,7 @@ Tugas mudah ditemukan, informasi cepat dipindai, aksi mendapatkan umpan balik, k
 
 ## Documents and insights
 
-Status pengajuan merupakan pencatatan administratif tersendiri: Belum diajukan secara default, atau Sudah diajukan. Admin mengubahnya langsung pada sel tabel atau detail; Pengaju hanya melihatnya. Perubahan tidak memajukan tahapan pembelian atau mengubah anggaran, dan diperiksa ulang sebelum disimpan. Nilainya bertahan setelah refresh serta ikut diurutkan dan diekspor.
+Status pelaporan merupakan pencatatan administratif tersendiri: Belum dilaporkan secara default, atau Sudah dilaporkan. Admin mengubahnya langsung pada sel tabel atau detail; Pengaju hanya melihatnya. Perubahan tidak memajukan tahapan pembelian atau mengubah anggaran, dan diperiksa ulang sebelum disimpan. Nilainya bertahan setelah refresh serta ikut diurutkan dan diekspor.
 
 No. invoice mengikuti nomor asli dokumen, wajib saat menyimpan atau memperbarui invoice, maksimal 120 karakter. Nilai disimpan sebagai teks agar nol awal tetap utuh. Invoice lama tetap dapat dibaca dengan nomor Belum dilengkapi. Nomor tersedia pada tabel, detail, halaman invoice, dan ekspor Excel.
 
@@ -56,9 +56,17 @@ Informasi pengiriman telah digantikan oleh Proses pembelian dengan cabang penawa
 
 ## Local persistence
 
-SessionStorage menyimpan snapshot/cache tanpa password. Sesi harus diverifikasi ke backend. IndexedDB menyimpan RAB lokal dan cache dokumen dengan namespace tab; ini tidak menjamin persistensi lintas perangkat. File invoice utama berada di database server. Rincian kepemilikan data mengacu [arsitektur](../architecture/SYSTEM-DESIGN.md).
+SessionStorage menyimpan snapshot/cache tanpa password. Sesi harus diverifikasi ke backend. IndexedDB menyimpan RAB lokal dan cache dokumen dengan namespace tab; ini tidak menjamin persistensi lintas perangkat. File invoice dan sumber RAB utama berada di database server; IndexedDB mempertahankan sumber lokal yang belum dimigrasi. Rincian kepemilikan data mengacu [arsitektur](../architecture/SYSTEM-DESIGN.md).
 
 ## Proses pembelian dan penawaran pengganti
+
+Admin menandai barang tidak tersedia pada tahap Disetujui/Sudah Dipesan. Pengaju pemilik mengajukan URL dan harga alternatif; Admin menyetujui atau meminta perbaikan. Pembelian dijeda sampai kasus selesai. Link/harga aktif berubah setelah persetujuan dan pemeriksaan ulang anggaran. Proposal historis dari Admin tetap dapat ditinjau pemilik sesuai alur lamanya.
+
+Pengaju dapat membatalkan request sendiri yang masih Menunggu Persetujuan melalui tombol X dengan konfirmasi. Record dan histori tetap terlihat sebagai Dibatalkan; jumlahnya muncul pada card Total dibatalkan.
+
+Tabel menampilkan jenis RAB/Luar RAB (atau Belum diklasifikasi untuk data lama), Total invoice, Tanggal invoice, lalu Status pelaporan tepat sebelum Aksi. Semua tabel mempunyai filter atribut bertipe sesuai kolom data dan palette aplikasi.
+
+Dashboard Pengaju menampilkan Total RAB riset penugasan serta nilai invoice pembelian miliknya dalam/luar RAB. Pembelian dihitung pada tahap Sudah Dipesan sampai Selesai; request dibatalkan/ditolak diabaikan. RAB belum tersedia, invoice hilang, dan jenis belum jelas ditampilkan eksplisit. Grafik analitik pribadi sebelumnya tetap tersedia.
 
 Antarmuka Informasi pengiriman dihapus. URL delivery lama mengarah ke detail barang; metadata fulfillment lama tetap terbaca tanpa editor atau mutasi pengiriman. Proses pembelian mempertahankan enam tahap utama dan menyediakan cabang pada Disetujui atau Sudah Dipesan. Admin mengajukan tautan/harga satuan pengganti melalui halaman replacement; nama, jumlah, satuan dan RAB asal tetap. Pengaju pemilik membandingkan penawaran lalu menyetujui atau meminta alternatif dengan alasan. Usulan belum disetujui menahan tahap berikutnya dan editor umum. Persetujuan memeriksa alokasi kembali dan menerapkan perubahan secara atomik. Riwayat usulan, revisi request, notifikasi dan toast mempertahankan konsistensi; snapshot lama mendapat default kosong.
 

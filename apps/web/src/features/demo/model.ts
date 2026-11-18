@@ -5,8 +5,8 @@ import { z } from 'zod';
 export const roleSchema = z.enum(['admin', 'pengaju']);
 export const submissionStatusSchema = z.enum(['not_submitted', 'submitted']);
 export const submissionStatusLabels = {
-  not_submitted: 'Belum diajukan',
-  submitted: 'Sudah diajukan',
+  not_submitted: 'Belum dilaporkan',
+  submitted: 'Sudah dilaporkan',
 } as const;
 export const statusSchema = z.enum([
   'pending_review',
@@ -89,7 +89,11 @@ export const invoiceSchema = z
     updatedAt: z.iso.datetime(),
     updatedBy: z.string(),
   })
-  .refine((value) => Boolean(value.file || value.url), 'Unggah file atau isi tautan invoice.');
+  .refine(
+    (value) =>
+      Boolean(value.file || value.url || value.amount || value.number || value.invoiceDate),
+    'Unggah file atau isi tautan invoice.',
+  );
 export const invoiceInputSchema = z.object({
   number: z
     .string()
@@ -131,7 +135,10 @@ export const rabDocumentSchema = z.object({
   name: z.string().trim().min(1),
   version: z.number().int().positive(),
   active: z.boolean(),
-  source: attachmentSchema,
+  source: attachmentSchema.nullable(),
+  sourceAvailability: z.enum(['available', 'missing']).optional(),
+  server: z.boolean().optional(),
+  legacyDocumentId: z.string().nullable().optional(),
   sourceKind: z.enum(['upload', 'demo']).default('upload'),
   createdAt: z.iso.datetime(),
   createdBy: z.string(),
@@ -172,7 +179,19 @@ export const replacementInputSchema = z.object({
   unitPrice: positiveMoneySchema,
   reason: z.string().trim().min(1, 'Jelaskan alasan penggantian.').max(2000),
 });
+export const replacementCaseSchema = z.object({
+  id: z.string(),
+  requestId: z.string(),
+  originStatus: z.enum(['approved', 'ordered']),
+  reason: z.string(),
+  requestedBy: z.string(),
+  requestedAt: z.iso.datetime(),
+  status: z.enum(['awaiting_link', 'awaiting_review', 'resolved', 'cancelled']),
+  closedAt: z.iso.datetime().nullable(),
+});
 export const replacementSchema = replacementInputSchema.extend({
+  caseId: z.string().nullable().optional(),
+  proposedByRole: roleSchema.optional(),
   id: z.string(),
   previousUrl: z.string(),
   previousUnitPrice: moneySchema,
@@ -195,6 +214,9 @@ export const requestSchema = requestInputSchema.extend({
   fulfillment: fulfillmentSchema.nullable().default(null),
   rabDocumentId: z.string().nullable().default(null),
   rabItemId: z.string().nullable().default(null),
+  rabSourceItemId: z.string().nullable().optional(),
+  purchaseKind: z.enum(['rab', 'non_rab']).nullable().optional(),
+  replacementCases: z.array(replacementCaseSchema).optional(),
   status: statusSchema,
   submissionStatus: submissionStatusSchema.default('not_submitted'),
   createdAt: z.iso.datetime(),
@@ -209,6 +231,7 @@ const notificationSchema = z.object({
   requestId: z.string(),
   kind: z.enum(['request', 'replacement']).default('request'),
   proposalId: z.string().nullable().default(null),
+  replacementCaseId: z.string().nullable().optional(),
   message: z.string(),
   read: z.boolean(),
   createdAt: z.iso.datetime(),
@@ -236,17 +259,7 @@ export const snapshotSchema = z
       ) ||
       value.users.some((user) => user.researchIds.some((id) => !research.has(id))) ||
       value.rabDocuments.some(
-        (doc) => !research.has(doc.researchId) || !users.has(doc.createdBy),
-      ) ||
-      value.requests.some(
-        (request) =>
-          request.rabDocumentId !== null &&
-          !value.rabDocuments.some(
-            (doc) =>
-              doc.id === request.rabDocumentId &&
-              doc.researchId === request.researchId &&
-              doc.items.some((item) => item.id === request.rabItemId),
-          ),
+        (doc) => !research.has(doc.researchId) || (!doc.server && !users.has(doc.createdBy)),
       ) ||
       users.size !== value.users.length ||
       research.size !== value.research.length

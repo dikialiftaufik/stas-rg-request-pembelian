@@ -5,7 +5,18 @@ import type { PrismaService } from '../../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { PurchaseRequestsService, validateRequiredDateRange } from './purchase-requests.service';
 
+interface StoredCase {
+  id: string;
+  requestId: string;
+  originStatus: 'approved' | 'ordered';
+  reason: string;
+  requestedById: string;
+  requestedAt: Date;
+  status: 'awaiting_link' | 'awaiting_review' | 'resolved' | 'cancelled';
+  closedAt: Date | null;
+}
 interface StoredRequest {
+  replacementCases: StoredCase[];
   id: string;
   ownerId: string;
   researchId: string;
@@ -57,6 +68,8 @@ interface StoredRequest {
     createdAt: Date;
   }>;
   replacements: Array<{
+    caseId?: string | null;
+    proposedByRole?: 'admin' | 'pengaju';
     id: string;
     requestId: string;
     url: string;
@@ -177,10 +190,26 @@ function createInMemoryService() {
       },
     },
     researchType: {
+      findUniqueOrThrow: ({ where }: { where: { id: string } }) =>
+        Promise.resolve(researchTypes.find((r) => r.id === where.id)!),
       findUnique: ({ where }: { where: { id: string } }) =>
         Promise.resolve(researchTypes.find((r) => r.id === where.id) ?? null),
     },
     purchaseRequest: {
+      updateMany: ({
+        where,
+      }: {
+        where: { id: string; revision: number; status: StoredRequest['status']; deleted: boolean };
+      }) =>
+        Promise.resolve({
+          count: requests.filter(
+            (r) =>
+              r.id === where.id &&
+              r.revision === where.revision &&
+              r.status === where.status &&
+              r.deleted === where.deleted,
+          ).length,
+        }),
       findMany: ({
         where,
       }: {
@@ -242,6 +271,7 @@ function createInMemoryService() {
           invoiceFile: null,
           statusHistory: [],
           replacements: [],
+          replacementCases: [],
         };
         requests.unshift(created);
         return Promise.resolve(cloneForRead(created));
@@ -284,6 +314,42 @@ function createInMemoryService() {
         return Promise.resolve(entry);
       },
     },
+    requestReplacementCase: {
+      create: ({
+        data,
+      }: {
+        data: Omit<StoredCase, 'id' | 'requestedAt' | 'status' | 'closedAt'>;
+      }) => {
+        const entry: StoredCase = {
+          ...data,
+          id: nextId('case'),
+          requestedAt: new Date(),
+          status: 'awaiting_link',
+          closedAt: null,
+        };
+        requests.find((r) => r.id === data.requestId)!.replacementCases.push(entry);
+        return Promise.resolve(entry);
+      },
+      update: ({ where, data }: { where: { id: string }; data: Partial<StoredCase> }) => {
+        const item = requests.flatMap((r) => r.replacementCases).find((c) => c.id === where.id)!;
+        Object.assign(item, data);
+        return Promise.resolve(item);
+      },
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: { requestId: string };
+        data: Partial<StoredCase>;
+      }) => {
+        const items = requests
+          .filter((r) => r.id === where.requestId)
+          .flatMap((r) => r.replacementCases)
+          .filter((c) => ['awaiting_link', 'awaiting_review'].includes(c.status));
+        items.forEach((c) => Object.assign(c, data));
+        return Promise.resolve({ count: items.length });
+      },
+    },
     requestReplacementProposal: {
       create: ({
         data,
@@ -296,13 +362,14 @@ function createInMemoryService() {
           previousUrl: string;
           previousUnitPrice: Prisma.Decimal;
           originStatus: 'approved' | 'ordered';
-          status: 'pending';
+          status?: 'pending';
           createdById: string;
         };
       }) => {
         const found = requests.find((r) => r.id === data.requestId);
         if (!found) throw new Error('Request missing');
         const entry = {
+          status: 'pending' as const,
           id: nextId('rep'),
           ...data,
           createdAt: new Date(),
@@ -458,6 +525,7 @@ describe('PurchaseRequestsService', () => {
         requiredDate,
         url: 'https://toko.id/sensor',
         notes: 'Kebutuhan uji lapangan',
+        sourceMode: 'manual',
         rabDocumentId: null,
         rabItemId: null,
       },
@@ -493,6 +561,7 @@ describe('PurchaseRequestsService', () => {
         requiredDate,
         url: 'https://toko.id/lora',
         notes: '',
+        sourceMode: 'manual',
         rabDocumentId: null,
         rabItemId: null,
       },
@@ -537,16 +606,25 @@ describe('PurchaseRequestsService', () => {
     expect(approved.status).toBe('approved');
     expect(approved.statusHistory).toHaveLength(1);
 
-    // Replacement proposal by Admin, then approved by Pengaju
-    const withProposal = await service.proposeReplacementByAdmin(
+    const requested = await service.requestReplacementByAdmin(
       created.id,
       {
+        reason: 'Stok versi lama habis',
+        expectedRevision: approved.revision,
+        confirmOriginalOrderUnavailable: false,
+      },
+      adminUser,
+    );
+    const withProposal = await service.proposeReplacementByPengaju(
+      created.id,
+      {
+        caseId: requested.replacementCases![0]!.id,
         url: 'https://toko.id/lora-v2',
         unitPrice: '1600000',
         reason: 'Stok versi lama habis',
-        expectedRevision: approved.revision,
+        expectedRevision: requested.revision,
       },
-      adminUser,
+      pengajuA,
     );
     const proposalId = withProposal.replacements[0]?.id ?? '';
     expect(proposalId).not.toBe('');
@@ -565,7 +643,7 @@ describe('PurchaseRequestsService', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    const acceptedProposal = await service.respondReplacementByPengaju(
+    const acceptedProposal = await service.reviewReplacementByAdmin(
       created.id,
       proposalId,
       {
@@ -573,7 +651,7 @@ describe('PurchaseRequestsService', () => {
         response: 'Setuju dengan versi baru',
         expectedRevision: withProposal.revision,
       },
-      pengajuA,
+      adminUser,
     );
     expect(acceptedProposal.unitPrice).toBe('1600000');
     expect(acceptedProposal.url).toBe('https://toko.id/lora-v2');
@@ -671,6 +749,7 @@ describe('PurchaseRequestsService', () => {
         requiredDate,
         url: '',
         notes: '',
+        sourceMode: 'manual',
         rabDocumentId: null,
         rabItemId: null,
       },

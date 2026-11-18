@@ -11,6 +11,9 @@ import type {
 } from '../demo/model';
 
 export const apiNotificationSchema = z.object({
+  kind: z.enum(['request', 'replacement']).optional(),
+  proposalId: z.string().nullable().optional(),
+  replacementCaseId: z.string().nullable().optional(),
   id: z.string(),
   recipientId: z.string(),
   requestId: z.string(),
@@ -37,6 +40,7 @@ const apiRequestListResponseSchema = z.object({
 export type ApiRequestListResponse = z.infer<typeof apiRequestListResponseSchema>;
 
 export interface CreatePurchaseRequestPayload extends RequestInput {
+  sourceMode: 'manual' | 'rab';
   rabDocumentId?: string | null;
   rabItemId?: string | null;
 }
@@ -187,7 +191,7 @@ export async function downloadInvoiceFileApi(id: string): Promise<Blob> {
 
 export async function proposeReplacementApi(
   id: string,
-  payload: ReplacementInput & { expectedRevision: number },
+  payload: ReplacementInput & { expectedRevision: number; caseId: string },
 ): Promise<DemoRequest> {
   const raw = await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}/replacements`, {
     method: 'POST',
@@ -239,6 +243,7 @@ export interface ImportRequestRowPayload {
 }
 
 export interface ImportRequestsPayload {
+  purchaseKind?: 'rab' | 'non_rab' | null;
   researchId: string;
   ownerId?: string | null;
   sourceName?: string;
@@ -271,4 +276,33 @@ export async function importRequestsApi(
     body: JSON.stringify(payload),
   });
   return importRequestsResponseSchema.parse(raw).data;
+}
+
+export async function requestReplacementCaseApi(
+  id: string,
+  payload: { reason: string; expectedRevision: number; confirmOriginalOrderUnavailable: boolean },
+) {
+  return apiRequestSingleResponseSchema.parse(
+    await apiRequest<unknown>('/requests/' + encodeURIComponent(id) + '/replacement-cases', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  ).data;
+}
+
+export const purchaseSummarySchema = z.object({
+  cancelledCount: z.number().int().nonnegative(),
+  totalRab: z.string(),
+  rabPurchases: z.string(),
+  nonRabPurchases: z.string(),
+  rabAvailable: z.boolean(),
+  missingInvoiceCount: z.number().int().nonnegative(),
+  unclassifiedCount: z.number().int().nonnegative(),
+  unclassifiedAmount: z.string(),
+  generatedAt: z.iso.datetime(),
+});
+export async function fetchPurchaseSummaryApi() {
+  return z
+    .object({ data: purchaseSummarySchema })
+    .parse(await apiRequest<unknown>('/requests/summary', { method: 'GET' })).data;
 }

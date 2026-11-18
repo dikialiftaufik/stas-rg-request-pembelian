@@ -1,3 +1,7 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { userFilterColumns } from './table-filter-definitions';
+import { fetchPurchaseSummaryApi } from '../requests/api';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { RabList } from './rab-list';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -13,6 +17,7 @@ import {
   PlusIcon,
   ShoppingCartIcon,
   WalletIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useDemo } from '../demo/use-demo';
 import {
@@ -38,12 +43,26 @@ import styles from './dashboard.module.css';
 
 const AdminAnalytics = lazy(() => import('./admin-analytics'));
 const PersonalAnalytics = lazy(() => import('./personal-analytics'));
+const PersonalRabAnalytics = lazy(() => import('./personal-rab-analytics'));
 
 export function DashboardPage() {
   const { data, user } = useDemo();
+  const summaryQuery = useQuery({
+    queryKey: ['purchase-summary', user?.id],
+    queryFn: fetchPurchaseSummaryApi,
+    enabled: !!user,
+  });
   if (!user) return null;
   const summary = dashboardSummary(data, user);
   const cards = [
+    {
+      label: 'Total dibatalkan',
+      value: summaryQuery.isError
+        ? '—'
+        : String(summaryQuery.data?.cancelledCount ?? summary.cancelled),
+      note: summaryQuery.isError ? 'Ringkasan gagal dimuat' : 'Pengajuan yang dibatalkan',
+      icon: XMarkIcon,
+    },
     {
       label: 'Total Request',
       value: String(summary.total),
@@ -99,7 +118,7 @@ export function DashboardPage() {
           </article>
         ))}
       </section>
-      {user.role === 'pengaju' && <ReplacementQueue />}
+      <ReplacementQueue />
       {user.role === 'admin' && (
         <Suspense
           fallback={
@@ -124,6 +143,7 @@ export function DashboardPage() {
             </section>
           }
         >
+          <PersonalRabAnalytics />
           <PersonalAnalytics />
         </Suspense>
       )}
@@ -230,16 +250,19 @@ export function UsersPage() {
   }, [researchQuery.data]);
   const serverUsers = usersQuery.data?.data ?? [];
   const accountMap = new Map(serverUsers.map((item) => [item.id, item]));
+  const tableFilters = useTableFilters('users', userFilterColumns(data, serverUsers));
   const query = params.get('q') ?? '';
   const sort = readSort(params, userColumns, 'name', 'asc');
   const requestedSize = Number(params.get('size'));
   const size = [5, 10, 20].includes(requestedSize) ? requestedSize : 5;
   const users = sortUsers(
-    serverUsers.filter((user) =>
-      `${user.name} ${user.identifier} ${user.email} ${representedResearch(user, data).join(' ')}`
-        .toLocaleLowerCase('id')
-        .includes(query.toLocaleLowerCase('id').trim()),
-    ),
+    tableFilters
+      .filter(serverUsers)
+      .filter((user) =>
+        `${user.name} ${user.identifier} ${user.email} ${representedResearch(user, data).join(' ')}`
+          .toLocaleLowerCase('id')
+          .includes(query.toLocaleLowerCase('id').trim()),
+      ),
     data,
     sort.key,
     sort.direction,
@@ -286,6 +309,7 @@ export function UsersPage() {
       )}
       <section className={styles.dataPanel} aria-label="Daftar pengguna">
         <div className={styles.filters}>
+          <TableFilters {...tableFilters} />
           <div className={styles.search}>
             <MagnifyingGlassIcon aria-hidden="true" />
             <input

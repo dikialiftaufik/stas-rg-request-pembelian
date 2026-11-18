@@ -107,8 +107,13 @@ describe('akses dashboard melalui API', () => {
       await user.type(screen.getByLabelText('PASSWORD'), password);
       await user.click(screen.getByRole('button', { name: 'Masuk ke Dashboard' }));
       await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
-      if (role !== 'admin')
-        expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+      expect(
+        await screen.findByRole(
+          'heading',
+          { level: 1, name: 'Dashboard', hidden: true },
+          { timeout: 5000 },
+        ),
+      ).toBeVisible();
       expect(window.location.pathname).toBe('/dashboard');
       if (role === 'admin') {
         expect(await screen.findByRole('dialog', { name: 'Pemberitahuan Request' })).toBeVisible();

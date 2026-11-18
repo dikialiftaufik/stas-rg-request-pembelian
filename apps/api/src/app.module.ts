@@ -6,6 +6,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { PurchaseRequestsModule } from './modules/purchase-requests/purchase-requests.module';
 import { ResearchTypesModule } from './modules/research-types/research-types.module';
+import { RabModule } from './modules/rab/rab.module';
 import { UsersModule } from './modules/users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ResearchTypesModule,
     UsersModule,
     PurchaseRequestsModule,
+    RabModule,
   ],
 })
 export class AppModule {}

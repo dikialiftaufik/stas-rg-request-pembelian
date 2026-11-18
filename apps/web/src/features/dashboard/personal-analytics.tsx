@@ -1,3 +1,7 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { attribute } from './table-filter-definitions';
+import type { FilterColumn } from './table-filtering';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
@@ -69,8 +73,28 @@ const trendConfig = {
   submissions: { label: 'Diajukan', color: 'var(--ui-primary)' },
   receipts: { label: 'Diterima', color: 'var(--ui-chart-ordered)' },
 };
+type FollowupRow = ReturnType<typeof personalFollowup>[number];
+type ReceiptBucket = ReturnType<typeof personalReceiptTrend>['buckets'][number];
+const followupColumns: FilterColumn<FollowupRow>[] = [
+  attribute('item', 'Barang', 'text', (row) => row.item),
+  attribute('age', 'Usia', 'number', (row) => row.age),
+  attribute(
+    'stage',
+    'Tahap',
+    'enum',
+    (row) => row.status,
+    activeStatuses.map((value) => ({ value, label: statusLabelMap.get(value) ?? value })),
+  ),
+];
+const receiptColumns: FilterColumn<ReceiptBucket>[] = [
+  attribute('week', 'Minggu', 'date', (row) => row.from),
+  attribute('submissions', 'Diajukan', 'number', (row) => row.submissions),
+  attribute('receipts', 'Diterima', 'number', (row) => row.receipts),
+];
 export default function PersonalAnalytics() {
   const { data, user } = useDemo();
+  const followupFilters = useTableFilters('personalFollowup', followupColumns);
+  const receiptFilters = useTableFilters('personalTrend', receiptColumns);
   const [now] = useState(() => new Date());
   const [params, setParams] = useSearchParams();
   const { link } = useRecordNavigation('/dashboard');
@@ -79,8 +103,10 @@ export default function PersonalAnalytics() {
   const status = activeStatuses.find((value) => value === params.get('followupStatus')) ?? '';
   const requested = Number(params.get('personalWeeks'));
   const weeks = [4, 8, 12].includes(requested) ? requested : 8;
-  const followup = personalFollowup(data, user, status, now);
-  const { buckets, missingReceiptDates } = personalReceiptTrend(data, user, weeks, now);
+  const followup = followupFilters.filter(personalFollowup(data, user, status, now));
+  const calculatedReceipts = personalReceiptTrend(data, user, weeks, now);
+  const missingReceiptDates = calculatedReceipts.missingReceiptDates;
+  const buckets = receiptFilters.filter(calculatedReceipts.buckets);
   const peak = Math.max(1, ...buckets.flatMap((bucket) => [bucket.submissions, bucket.receipts]));
   const selected = buckets.find((bucket) => bucket.from === params.get('personalWeek'));
   function update(name: string, value: string) {
@@ -125,6 +151,7 @@ export default function PersonalAnalytics() {
             ]}
           />
         </div>
+        <TableFilters {...followupFilters} />
         {followup.length ? (
           <ChartContainer
             role="group"
@@ -248,6 +275,7 @@ export default function PersonalAnalytics() {
             }))}
           />
         </div>
+        <TableFilters {...receiptFilters} />
         {buckets.some((bucket) => bucket.submissions || bucket.receipts) ? (
           <ChartContainer
             role="group"

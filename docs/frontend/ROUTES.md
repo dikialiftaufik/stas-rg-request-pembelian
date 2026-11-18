@@ -15,11 +15,11 @@ URL di bawah adalah halaman React, bukan endpoint JSON. Untuk kontrak HTTP, liha
 | /requests/:requestId/edit        | Editor request Admin                                                |
 | /requests/:requestId/status      | Perubahan tahap Admin                                               |
 | /requests/:requestId/invoice     | Lihat/kelola invoice sesuai peran                                   |
-| /requests/:requestId/replacement | Penawaran Admin atau tinjauan Pengaju                               |
+| /requests/:requestId/replacement | Permintaan Admin, usulan Pengaju, atau review Admin                 |
 | /requests/:requestId/delivery    | Redirect kompatibilitas lama                                        |
 | /requests/rab                    | Tab/daftar RAB                                                      |
-| /requests/rab/import             | Impor RAB lokal Admin                                               |
-| /requests/rab/:rabId             | Detail RAB lokal                                                    |
+| /requests/rab/import             | Impor versi RAB server oleh Admin                                   |
+| /requests/rab/:rabId             | Detail RAB server / sumber lokal belum tersinkron                   |
 | /users                           | Manajemen pengguna Admin                                            |
 | /users/new                       | Tambah akun Admin                                                   |
 | /users/:userId                   | Detail akun Admin                                                   |
@@ -43,3 +43,9 @@ State filter/sort/pagination dan rentang tanggal memakai query parameter pada UR
 - [session-routes.tsx](../../apps/web/src/features/auth/session-routes.tsx): sesi dan batas peran.
 - [record-navigation.tsx](../../apps/web/src/features/dashboard/record-navigation.tsx): konteks navigasi record.
 - [legacy-navigation.ts](../../apps/web/src/features/dashboard/legacy-navigation.ts): kompatibilitas rute/query lama.
+
+## Revisi 19 November 2026
+
+Filter bertipe disimpan pada query filters.<tableId> sebagai JSON berversi. Filter lama status/research/from/to tetap dibaca, divalidasi, lalu diganti saat pengguna menerapkan filter baru. Aksi tidak menjadi atribut filter. Preview impor memakai state lokal agar draft tidak masuk URL; filter diterapkan sebelum sorting/pagination. Tabel terbaru difilter sebelum limit lima.
+
+Tabel pembelian memuat Total invoice dan Tanggal invoice; Status pelaporan tepat sebelum Aksi. Pengaju mendapat Jenis dan tombol X pembatalan miliknya yang masih pending_review. Cancelled tetap terlihat dengan badge Dibatalkan. Dashboard menggunakan query ringkasan per akun; grafik RAB/invoice memuat sumber dan cakupan.

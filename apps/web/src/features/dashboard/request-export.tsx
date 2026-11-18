@@ -1,3 +1,8 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { attribute } from './table-filter-definitions';
+import { requestFilterColumns } from './table-filter-definitions';
+import type { DemoRequest } from '../demo/model';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -80,6 +85,21 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  const sourcePositions = new Map(
+    data.requests
+      .filter((row) => !row.deleted)
+      .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .map((row, index) => [row.id, index + 1]),
+  );
+  const tableFilters = useTableFilters('requestExport', [
+    ...requestFilterColumns(data),
+    attribute<DemoRequest>('sourceRow', 'No. sumber', 'number', (row) =>
+      sourcePositions.get(row.id),
+    ),
+    attribute<DemoRequest>('date', 'Tanggal', 'date', (row) => row.requiredDate || row.createdAt),
+    attribute<DemoRequest>('unitPrice', 'Harga satuan', 'money', (row) => row.unitPrice),
+    attribute<DemoRequest>('done', 'Done', 'boolean', (row) => row.status === 'completed'),
+  ]);
   if (!user) return null;
 
   const isAllResearch = researchId === 'all';
@@ -98,7 +118,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
     b.createdAt.localeCompare(a.createdAt),
   );
   const exportableRows = researchId
-    ? allScoped.filter((req) => {
+    ? tableFilters.filter(allScoped).filter((req) => {
         const matchResearch = isAllResearch || req.researchId === researchId;
         const matchStatus = !statusFilter || req.status === statusFilter;
         return matchResearch && matchStatus;
@@ -346,6 +366,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
+          <TableFilters {...tableFilters} onApplied={() => setPage(1)} />
           <div
             className={styles.tableWrap}
             tabIndex={0}
@@ -374,7 +395,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
               </thead>
               <tbody>
                 {displayRows.map((row, idx) => {
-                  const rowNo = (safePage - 1) * pageSize + idx + 1;
+                  const rowNo = sourcePositions.get(row.id) ?? idx + 1;
                   const ownerName = resolveRequestOwnerName(row, data);
                   const researchName = resolveRequestResearchName(row, data);
                   return (

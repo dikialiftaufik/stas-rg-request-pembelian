@@ -1,3 +1,4 @@
+import { fetchRabsApi } from '../rab/api';
 import type { AuthProvider } from '@refinedev/core';
 import { advanceApiSession, ApiError, onUnauthorized } from '@/lib/api-client';
 import { clearAuthenticatedUserSession, replaceAuthenticatedWorkspace } from '../demo/store';
@@ -17,12 +18,13 @@ type SessionState = {
 type AuthenticatedWorkspace = Parameters<typeof replaceAuthenticatedWorkspace>[0];
 
 async function loadWorkspace(user: DemoUser): Promise<AuthenticatedWorkspace> {
-  const [research, users, requests] = await Promise.all([
+  const [research, users, requests, rabDocuments] = await Promise.all([
     fetchResearchTypesApi(),
     user.role === 'admin' ? fetchUsersApi() : Promise.resolve(null),
     fetchRequestsApi(),
+    fetchRabsApi(),
   ]);
-  return { user, research: research.data, users: users?.data ?? [], ...requests };
+  return { user, research: research.data, users: users?.data ?? [], ...requests, rabDocuments };
 }
 
 type SessionDependencies = {

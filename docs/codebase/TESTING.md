@@ -122,3 +122,39 @@ Enam file yang gagal format global: `apps/api/src/modules/purchase-requests/dto/
 Perapian ini memindahkan dokumentasi dan aset, memperbarui referensi, serta menambahkan pemeriksa
 tautan. Tidak ada perubahan logika bisnis, fixture sesi, aturan lint, atau assertion test.
 Backend test, seluruh E2E warisan, coverage, dan smoke database nyata tidak dijalankan ulang.
+
+## Baseline implementasi revisi pembelian — 18 November 2026
+
+Baseline commit ea67a94 sebelum revisi runtime: typecheck 2/2 lulus; backend 37/37 test lulus; frontend 157 lulus dan 2 timeout (session-routes retry dan admin-dashboard-notice remount). Lint backend lulus; frontend memiliki delapan no-useless-assignment pada request-import-parser.ts dan satu warning timing-attacks pada store.ts. Hasil ini bukan validasi fitur baru.
+
+## Validasi revisi pembelian — 19 November 2026
+
+| Pemeriksaan                         | Hasil                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript root                     | 2/2 aplikasi lulus                                                                                                               |
+| ESLint root                         | 2/2 aplikasi lulus, tanpa warning                                                                                                |
+| Unit backend                        | 39/39 lulus                                                                                                                      |
+| Unit/component frontend             | 184/184 lulus, 30 berkas, maxWorkers=1                                                                                           |
+| Integrasi backend PostgreSQL        | 8/8 lulus pada database disposable terpisah                                                                                      |
+| Browser API/PostgreSQL nyata        | 1 skenario lengkap lulus: dua role, filter URL/refresh, invoice/jenis/pelaporan, pembatalan, usulan dan review link, persistensi |
+| Responsif dan aksesibilitas browser | Lebar 1440/768/390/320 tanpa overflow dokumen; axe tidak menemukan pelanggaran serious/critical pada halaman yang diuji          |
+| Build root                          | 2/2 aplikasi lulus; warning ukuran chunk dan dynamic import Papa Parse masih ada                                                 |
+| Prisma                              | Format/generate lulus; lima migrasi diterapkan ke database test kosong                                                           |
+| Dry run data lama                   | Lulus; semua migrasi dijalankan pada schema transaksi terpisah, fixture lama diverifikasi lalu rollback                          |
+| Tautan dokumentasi                  | 204 tautan lokal / 26 dokumen lulus                                                                                              |
+
+Konfigurasi integrasi backend: [vitest.integration.config.mts](../../apps/api/vitest.integration.config.mts). TEST_DATABASE_URL wajib PostgreSQL berakhiran _test dan berbeda dari database kerja. Konfigurasi unit mengecualikan integration spec. Jalankan prisma migrate deploy dengan DATABASE_URL yang secara eksplisit diarahkan ke database disposable sebelum test:integration. Jangan menggunakan database kerja.
+
+Browser nyata memakai [playwright.integration.config.ts](../../apps/web/playwright.integration.config.ts), API port 3081 dan preview 4173. Perintah setelah build: pnpm.cmd --filter @stas/web exec playwright test --config playwright.integration.config.ts. TEST_DATABASE_URL harus diisi dari konfigurasi privat; fixture server hanya menerima database _test. Fixture password publik hanya untuk test, tidak menjadi akun runtime. STAS_API_PROXY adalah konfigurasi proses Vite untuk target proxy pengujian; default development tetap port 3000.
+
+[verify-purchase-migration.sql](../../apps/api/prisma/verify-purchase-migration.sql) dapat dijalankan dengan psql pada database disposable menggunakan ON_ERROR_STOP. Script membuat schema di dalam transaksi, menanam data historis, menjalankan migrasi tambahan, menguji klasifikasi/reviewer/invoice/unique case, lalu ROLLBACK. Semua aktivitas test sesi ini memakai PostgreSQL sementara pada port terpisah dari database kerja. Migrasi database kerja/produksi belum dijalankan.
+
+Pengujian browser revisi dikonsolidasikan di [purchase-revision.integration.spec.ts](../../apps/web/e2e/purchase-revision.integration.spec.ts). Suite E2E lama yang masih mengandalkan login/demo lokal belum seluruhnya dimigrasikan dan tidak dinyatakan lulus. Cakupan browser yang disebut di atas terbatas pada skenario dan halaman yang benar-benar diuji; pemeriksaan unit/backend menangani konflik konkurensi, scope, penolakan dan pengajuan ulang.
+
+### Urutan rilis
+
+1. Backup database tujuan dan verifikasi pemulihannya sebelum deployment.
+2. Terapkan migrasi 20261118000100_purchase_revision melalui prisma migrate deploy, lalu generate/build API.
+3. Rilis API dan UI dalam satu jendela rilis: sourceMode serta expectedRevision kini wajib; endpoint proposal baru menerima Pengaju dan review menerima Admin.
+4. Verifikasi login dua role, RAB aktif, pembatalan pending, review legacy, total invoice dan ringkasan. Sinkronkan sumber RAB lokal melalui tindakan Admin; jangan mengasumsikan semua perangkat memiliki file lokal.
+5. Rollback aplikasi mempertahankan schema/data tambahan. Jangan drop versi RAB, proposal atau kolom baru setelah menyimpan data nyata; versi API lama tidak kompatibel dengan alur baru tanpa penyesuaian.

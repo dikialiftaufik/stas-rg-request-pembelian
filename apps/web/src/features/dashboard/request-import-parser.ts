@@ -157,21 +157,21 @@ export function parseRawTableRows(rawRows: unknown[][]): ParseImportResult {
       return;
     }
 
-    let dateStr: string | null = null;
-    let name = '';
-    let qtyRaw = '';
-    let unitPriceRaw = '';
-    let invoiceAmountRaw = '';
-    let linkBarang = '';
-    let doneRaw = '';
-    let linkInvoice = '';
+    let dateStr: string | null;
+    let name: string;
+    let qtyRaw: string;
+    let unitPriceRaw: string;
+    let invoiceAmountRaw: string;
+    let linkBarang: string;
+    let doneRaw: string;
+    let linkInvoice: string;
 
     if (isExportedSheetFormat) {
       // Pemetaan kolom dari sheet 'Pembelian Barang' hasil Ekspor:
       // 0: Barang, 1: Pengaju, 2: Jenis Riset, 3: Jumlah, 4: Harga Satuan (Rp),
       // 5: Total (Rp), 6: Status, 7: Tanggal Kebutuhan, 8: Satuan, 9: File invoice,
       // 10: Tautan invoice, 11: Tanggal Pengajuan (WIB), 12: Total invoice (Rp),
-      // 13: Tanggal invoice, 14: Status pengajuan, 15: No. invoice, 16: Tautan barang
+      // 13: Tanggal invoice, 14: Status pelaporan, 15: No. invoice, 16: Tautan barang
       name = cells[0] ?? '';
       qtyRaw = cells[3] ?? '';
       unitPriceRaw = cells[4] ?? '';

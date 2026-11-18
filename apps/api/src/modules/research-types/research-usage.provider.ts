@@ -19,14 +19,15 @@ export class ResearchUsageProvider {
 
   async getUsageByResearchIds(
     researchIds: readonly string[],
+    client: Prisma.TransactionClient = this.prisma,
   ): Promise<Map<string, ResearchUsageMetrics>> {
     const result = new Map<string, ResearchUsageMetrics>();
     if (researchIds.length === 0) {
       return result;
     }
 
-    const [assignmentGroups, requests] = await Promise.all([
-      this.prisma.userResearchAssignment.groupBy({
+    const [assignmentGroups, requests, rabGroups] = await Promise.all([
+      client.userResearchAssignment.groupBy({
         by: ['researchId'],
         where: {
           researchId: { in: [...researchIds] },
@@ -35,8 +36,8 @@ export class ResearchUsageProvider {
           userId: true,
         },
       }),
-      typeof this.prisma.purchaseRequest?.findMany === 'function'
-        ? this.prisma.purchaseRequest.findMany({
+      typeof client.purchaseRequest?.findMany === 'function'
+        ? client.purchaseRequest.findMany({
             where: {
               researchId: { in: [...researchIds] },
             },
@@ -47,6 +48,13 @@ export class ResearchUsageProvider {
               quantity: true,
               unitPrice: true,
             },
+          })
+        : Promise.resolve([]),
+      typeof client.rabDocument?.groupBy === 'function'
+        ? client.rabDocument.groupBy({
+            by: ['researchId'],
+            where: { researchId: { in: [...researchIds] } },
+            _count: { id: true },
           })
         : Promise.resolve([]),
     ]);
@@ -75,7 +83,7 @@ export class ResearchUsageProvider {
         committed: committedById.get(id) ?? ZERO_DECIMAL,
         requestCount: activeCountById.get(id) ?? 0,
         totalRequestsReferenced: totalRefCountById.get(id) ?? 0,
-        rabDocumentCount: 0,
+        rabDocumentCount: rabGroups.find((group) => group.researchId === id)?._count.id ?? 0,
         assignedUserCount: userCountByResearchId.get(id) ?? 0,
       });
     }
@@ -83,8 +91,11 @@ export class ResearchUsageProvider {
     return result;
   }
 
-  async getUsageForSingle(researchId: string): Promise<ResearchUsageMetrics> {
-    const map = await this.getUsageByResearchIds([researchId]);
+  async getUsageForSingle(
+    researchId: string,
+    client: Prisma.TransactionClient = this.prisma,
+  ): Promise<ResearchUsageMetrics> {
+    const map = await this.getUsageByResearchIds([researchId], client);
     return (
       map.get(researchId) ?? {
         committed: ZERO_DECIMAL,

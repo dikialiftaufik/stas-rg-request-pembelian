@@ -18,7 +18,7 @@ export const submissionStatusSchema = z.enum(['not_submitted', 'submitted']);
 const isoDateSchema = z
   .string({ error: 'Tanggal wajib diisi.' })
   .trim()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal tidak valid.');
+  .pipe(z.iso.date('Tanggal tidak valid.'));
 
 export const httpUrlOrEmptySchema = z
   .string()
@@ -39,6 +39,7 @@ const positiveUnitPriceSchema = positiveAllocatedSchema.refine(
 );
 
 export const createPurchaseRequestSchema = z.strictObject({
+  sourceMode: z.enum(['manual', 'rab']),
   item: z
     .string({ error: 'Nama barang wajib diisi.' })
     .trim()
@@ -71,31 +72,32 @@ export const updatePurchaseRequestSchema = z.strictObject({
   item: z.string().trim().min(1, 'Nama barang wajib diisi.').max(250),
   unit: z.string().trim().min(1, 'Satuan wajib diisi.').max(60),
   researchId: z.string().trim().min(1, 'Riset wajib dipilih.'),
-  quantity: z.number().int('Jumlah harus bilangan bulat.').min(1, 'Jumlah minimal satu.').max(1_000_000),
+  quantity: z
+    .number()
+    .int('Jumlah harus bilangan bulat.')
+    .min(1, 'Jumlah minimal satu.')
+    .max(1_000_000),
   unitPrice: positiveUnitPriceSchema,
   requiredDate: isoDateSchema,
   url: httpUrlOrEmptySchema.optional().default(''),
   notes: z.string().trim().max(4000).optional().default(''),
-  expectedRevision: z.number().int().nonnegative().optional(),
+  expectedRevision: z.number().int().nonnegative(),
 });
 
-export const revisionBodySchema = z
-  .strictObject({
-    expectedRevision: z.number().int().nonnegative().optional(),
-  })
-  .optional()
-  .default({});
+export const revisionBodySchema = z.strictObject({
+  expectedRevision: z.number().int().nonnegative(),
+});
 
 export const updateSubmissionStatusSchema = z.strictObject({
   expectedStatus: submissionStatusSchema,
-  expectedRevision: z.number().int().nonnegative().optional(),
+  expectedRevision: z.number().int().nonnegative(),
   nextStatus: submissionStatusSchema,
 });
 
 export const changeRequestStatusSchema = z
   .strictObject({
     expectedStatus: requestStatusSchema,
-    expectedRevision: z.number().int().nonnegative().optional(),
+    expectedRevision: z.number().int().nonnegative(),
     nextStatus: requestStatusSchema,
     reason: z.string().trim().max(2000).optional().default(''),
   })
@@ -114,10 +116,16 @@ export const saveInvoiceMetadataSchema = z.object({
   invoiceDate: isoDateSchema,
   url: httpUrlOrEmptySchema.optional().default(''),
   expectedUpdatedAt: z.string().trim().nullable().optional().default(null),
-  expectedRevision: z.coerce.number().int().nonnegative().optional(),
+  expectedRevision: z.coerce.number().int().nonnegative(),
 });
 
+export const requestReplacementCaseSchema = z.strictObject({
+  reason: z.string().trim().min(1).max(2000),
+  expectedRevision: z.number().int().nonnegative(),
+  confirmOriginalOrderUnavailable: z.boolean().default(false),
+});
 export const proposeReplacementSchema = z.strictObject({
+  caseId: z.string().min(1),
   url: httpUrlOrEmptySchema.refine(Boolean, 'Tautan pengganti wajib diisi.'),
   unitPrice: positiveUnitPriceSchema,
   reason: z
@@ -161,6 +169,7 @@ const importRowSchema = z.strictObject({
 });
 
 export const importPurchaseRequestsSchema = z.strictObject({
+  purchaseKind: z.enum(['rab', 'non_rab']).nullable().optional(),
   researchId: z
     .string({ error: 'Pilih jenis riset tujuan.' })
     .trim()

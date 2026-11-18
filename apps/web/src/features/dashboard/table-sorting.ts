@@ -1,3 +1,4 @@
+import { purchaseKindLabel } from '../demo/purchase-policy';
 import type { DemoRequest, DemoSnapshot, DemoUser } from '../demo/model';
 import { requestTotal, statusLabelMap, submissionStatusLabels } from '../demo/model';
 
@@ -13,6 +14,9 @@ export const requestColumns = [
   'createdAt',
   'invoice',
   'invoiceNumber',
+  'invoiceAmount',
+  'invoiceDate',
+  'kind',
 ] as const;
 export const userColumns = [
   'name',
@@ -84,6 +88,10 @@ export function sortRequests(
         return research.get(row.researchId) ?? '';
       case 'invoice':
         return row.invoice?.file?.name ?? row.invoice?.url ?? '';
+      case 'kind':
+        return purchaseKindLabel(row);
+      case 'invoiceDate':
+        return row.invoice?.invoiceDate ?? '';
       case 'invoiceNumber':
         return row.invoice?.number ?? '';
       case 'submissionStatus':
@@ -95,6 +103,16 @@ export function sortRequests(
     }
   };
   return rows.toSorted((a, b) => {
+    if (key === 'invoiceAmount' || key === 'invoiceDate') {
+      const left = key === 'invoiceAmount' ? a.invoice?.amount : a.invoice?.invoiceDate;
+      const right = key === 'invoiceAmount' ? b.invoice?.amount : b.invoice?.invoiceDate;
+      if (!left || !right) return !left && !right ? collator.compare(a.id, b.id) : !left ? 1 : -1;
+      const compared =
+        key === 'invoiceAmount'
+          ? requestTotal({ quantity: 1, unitPrice: left }).cmp(right)
+          : left.localeCompare(right);
+      return compared * (direction === 'asc' ? 1 : -1) || collator.compare(a.id, b.id);
+    }
     const comparison =
       key === 'quantity'
         ? a.quantity - b.quantity

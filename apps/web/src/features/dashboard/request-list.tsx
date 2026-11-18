@@ -1,11 +1,16 @@
-import { ThemedSelect } from '@/components/ui/themed-select';
-import { DateRangePicker } from './date-range-picker';
-import { inDateRange, readDateRange } from './date-range';
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { requestFilterColumns } from './table-filter-definitions';
+import {
+  canCancelPurchase,
+  purchaseKindLabel,
+  replacementTaskForActor,
+} from '../demo/purchase-policy';
+import { readDateRange } from './date-range';
 import { PartyHeader } from './party-header';
 import { InvoiceCell } from './invoice';
 import { SubmissionStatusCell } from './submission-status';
 import { Badge } from '@/components/ui/badge';
-import { pendingReplacement } from '../demo/replacement-review';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
@@ -17,11 +22,12 @@ import {
   EyeIcon,
   MagnifyingGlassIcon,
   PlusIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useDemo } from '../demo/use-demo';
 import { scopedRequests, removeRequestFromStore, syncSingleRequestFromServer } from '../demo/store';
-import { cancelRequestApi, deleteRequestApi } from '../requests/api';
-import { requestTotal, formatMoney, formatDate, statusLabels, statusSchema } from '../demo/model';
+import { cancelRequestApi, deleteRequestApi, fetchRequestByIdApi } from '../requests/api';
+import { requestTotal, formatMoney, formatDate } from '../demo/model';
 import { allowedNextStatuses } from '../demo/request-workflow';
 import { ConfirmDialog, Pagination, StatusBadge } from './shared';
 import { ActionMenu } from './action-menu';
@@ -34,13 +40,16 @@ import styles from './dashboard.module.css';
 type Action = { kind: 'delete' | 'cancel'; id: string };
 const columns = [
   ['item', 'Barang'],
+  ['kind', 'Jenis'],
   ['quantity', 'Jumlah'],
   ['total', 'Total'],
   ['status', 'Status'],
-  ['submissionStatus', 'Status pengajuan'],
   ['createdAt', 'Diajukan'],
   ['invoice', 'Invoice'],
   ['invoiceNumber', 'No. invoice'],
+  ['invoiceAmount', 'Total invoice'],
+  ['invoiceDate', 'Tanggal invoice'],
+  ['submissionStatus', 'Status pelaporan'],
 ] as const;
 
 export function RequestList({ recent = false }: { recent?: boolean }) {
@@ -51,18 +60,16 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
   const [action, setAction] = useState<Action | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const tableFilters = useTableFilters(
+    recent ? 'recentRequests' : 'requests',
+    requestFilterColumns(data),
+    recent ? {} : { legacy: { status: 'status', research: 'research' } },
+  );
   if (!user) return null;
   const all = scopedRequests(data, user).toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const base = recent ? all.slice(0, 5) : all;
+  const base = tableFilters.filter(all);
   const query = recent ? '' : (params.get('q') ?? '');
-  const status =
-    !recent && statusSchema.safeParse(params.get('status')).success
-      ? (params.get('status') ?? '')
-      : '';
-  const research =
-    !recent && data.research.some((item) => item.id === params.get('research'))
-      ? (params.get('research') ?? '')
-      : '';
+  const research = params.get('research') ?? '';
   const sort = readSort(params, requestColumns, 'createdAt', 'desc', true);
   const range = recent ? null : readDateRange(params);
   const filtered = sortRequests(
@@ -72,13 +79,12 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
         (request.ownerId ? '' : 'Data impor');
       const researchName = data.research.find((item) => item.id === request.researchId)?.name ?? '';
       return (
-        inDateRange(request.createdAt, range) &&
         (recent ||
-          user.role !== 'pengaju' ||
           params.get('replacement') !== 'pending' ||
-          !!pendingReplacement(request, user)) &&
-        (!status || request.status === status) &&
-        (!research || request.researchId === research) &&
+          ['propose', 'review'].includes(replacementTaskForActor(request, user) ?? '')) &&
+        (params.get('needsReview') !== '1' ||
+          request.status === 'pending_review' ||
+          replacementTaskForActor(request, user) === 'review') &&
         `${request.item} ${owner} ${researchName}`
           .toLocaleLowerCase('id')
           .includes(query.toLocaleLowerCase('id').trim())
@@ -98,7 +104,9 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
       Math.max(1, Math.ceil(filtered.length / pageSize)),
     ),
   );
-  const rows = recent ? filtered : filtered.slice((page - 1) * pageSize, page * pageSize);
+  const rows = recent
+    ? filtered.slice(0, 5)
+    : filtered.slice((page - 1) * pageSize, page * pageSize);
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
@@ -159,58 +167,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                 onInput={(event) => update('q', event.currentTarget.value)}
               />
             </div>
-            <div className={styles.selectWrap}>
-              <ThemedSelect
-                label="Filter status"
-                value={status}
-                onValueChange={(value) => update('status', value)}
-                options={[
-                  { value: '', label: 'Semua status' },
-                  ...Object.entries(statusLabels).map(([value, label]) => ({ value, label })),
-                ]}
-              />
-            </div>
-            <div className={styles.selectWrap}>
-              <ThemedSelect
-                label="Filter jenis riset"
-                value={research}
-                onValueChange={(value) => update('research', value)}
-                options={[
-                  { value: '', label: 'Semua riset' },
-                  ...data.research
-                    .filter((item) => user.role === 'admin' || user.researchIds.includes(item.id))
-                    .map((item) => ({ value: item.id, label: item.name })),
-                ]}
-              />
-            </div>
-            <DateRangePicker
-              value={range}
-              onValueChange={(value) => {
-                const next = new URLSearchParams(params);
-                next.delete('page');
-                if (value) {
-                  next.set('from', value.from);
-                  next.set('to', value.to);
-                } else {
-                  next.delete('from');
-                  next.delete('to');
-                }
-                setParams(next, { replace: true });
-              }}
-            />
-            {user.role === 'pengaju' && (
-              <div className={styles.selectWrap}>
-                <ThemedSelect
-                  label="Penawaran pengganti"
-                  value={params.get('replacement') === 'pending' ? 'pending' : ''}
-                  onValueChange={(value) => update('replacement', value)}
-                  options={[
-                    { value: '', label: 'Semua penawaran' },
-                    { value: 'pending', label: 'Menunggu tanggapan saya' },
-                  ]}
-                />
-              </div>
-            )}
+            <TableFilters {...tableFilters} />
             {user.role === 'admin' ? (
               <>
                 <Link
@@ -257,8 +214,13 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
             )}
           </div>
         )}
+        {recent && (
+          <div className={styles.filters}>
+            <TableFilters {...tableFilters} />
+          </div>
+        )}
         {user.role === 'admin' && (
-          <p className={styles.tableHint}>Klik status pengajuan untuk mengubahnya.</p>
+          <p className={styles.tableHint}>Klik status pelaporan untuk mengubahnya.</p>
         )}
         <div
           className={styles.tableWrap}
@@ -295,14 +257,14 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   }}
                 />
                 {columns
-                  .filter(([key]) => key !== 'item')
+                  .filter(([key]) => key !== 'item' && (key !== 'kind' || user.role === 'pengaju'))
                   .map(([key, label]) => (
                     <SortHeader
                       key={key}
                       label={label}
                       active={sort.key === key}
                       direction={sort.direction}
-                      numeric={key === 'quantity' || key === 'total'}
+                      numeric={['quantity', 'total', 'invoiceAmount'].includes(key)}
                       onSort={() =>
                         setParams(sortParams(params, key, sort.key, sort.direction), {
                           replace: true,
@@ -328,20 +290,24 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                       </small>
                     </div>
                   </td>
+                  {user.role === 'pengaju' && (
+                    <td>
+                      <Badge variant="secondary">{purchaseKindLabel(request)}</Badge>
+                    </td>
+                  )}
                   <td className={styles.money}>
                     {request.quantity} {request.unit}
                   </td>
                   <td className={styles.money}>{formatMoney(requestTotal(request))}</td>
                   <td>
                     <StatusBadge status={request.status} />
-                    {pendingReplacement(request, user) && (
+                    {['propose', 'review'].includes(
+                      replacementTaskForActor(request, user) ?? '',
+                    ) && (
                       <div className={styles.reviewMarker}>
                         <Badge variant="secondary">Perlu tanggapan Anda</Badge>
                       </div>
                     )}
-                  </td>
-                  <td>
-                    <SubmissionStatusCell request={request} />
                   </td>
                   <td className={styles.dateCell}>{formatDate(request.createdAt)}</td>
                   <td>
@@ -351,16 +317,49 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                     {request.invoice?.number ??
                       (request.invoice ? 'Belum dilengkapi' : 'Belum ada')}
                   </td>
+                  <td className={styles.money}>
+                    {request.invoice?.amount ? (
+                      formatMoney(request.invoice.amount)
+                    ) : (
+                      <span
+                        aria-label={
+                          request.invoice ? 'Total invoice belum dilengkapi' : 'Belum ada invoice'
+                        }
+                      >
+                        {request.invoice ? 'Belum dilengkapi' : '—'}
+                      </span>
+                    )}
+                  </td>
+                  <td className={styles.dateCell}>
+                    {request.invoice?.invoiceDate ? (
+                      formatDate(request.invoice.invoiceDate)
+                    ) : (
+                      <span
+                        aria-label={
+                          request.invoice ? 'Tanggal invoice belum dilengkapi' : 'Belum ada invoice'
+                        }
+                      >
+                        {request.invoice ? 'Belum dilengkapi' : '—'}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <SubmissionStatusCell request={request} />
+                  </td>
                   <td>
                     <div className={styles.rowActions}>
-                      {pendingReplacement(request, user) && (
+                      {['propose', 'review'].includes(
+                        replacementTaskForActor(request, user) ?? '',
+                      ) && (
                         <Link
                           className={styles.secondaryButton}
                           aria-label={`Tinjau penawaran ${request.item}`}
                           to={link(`/requests/${request.id}/replacement`)}
                           onClick={rememberScroll}
                         >
-                          Tinjau penawaran
+                          {replacementTaskForActor(request, user) === 'propose'
+                            ? 'Ajukan link baru'
+                            : 'Tinjau penawaran'}
                         </Link>
                       )}
                       <Link
@@ -372,6 +371,22 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                       >
                         <EyeIcon aria-hidden="true" />
                       </Link>
+                      {user.role === 'pengaju' && (
+                        <button
+                          type="button"
+                          className={styles.iconButton}
+                          aria-label={'Batalkan pembelian ' + request.item}
+                          title={
+                            canCancelPurchase(request, user)
+                              ? 'Batalkan pembelian'
+                              : 'Hanya request menunggu persetujuan yang dapat dibatalkan'
+                          }
+                          disabled={!canCancelPurchase(request, user)}
+                          onClick={() => choose({ kind: 'cancel', id: request.id })}
+                        >
+                          <XMarkIcon aria-hidden="true" />
+                        </button>
+                      )}
                       <ActionMenu
                         label={`Aksi ${request.item}`}
                         items={
@@ -385,6 +400,9 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                                 },
                                 {
                                   label: `Edit ${request.item}`,
+                                  disabled: ['cancelled', 'rejected', 'completed'].includes(
+                                    request.status,
+                                  ),
                                   to: link(`/requests/${request.id}/edit`),
                                 },
                                 {
@@ -440,7 +458,10 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
             await deleteRequestApi(selected.id, selected.revision);
             removeRequestFromStore(selected.id);
             await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ['requests'] }),
+              Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['requests'] }),
+                queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+              ]),
               queryClient.invalidateQueries({ queryKey: ['research-types'] }),
             ]);
             toast.success('Request berhasil dihapus.');
@@ -450,13 +471,27 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
       )}
       {activeAction?.kind === 'cancel' && selected && user.role === 'pengaju' && (
         <ConfirmDialog
-          title="Batalkan Request"
-          description={`Batalkan pengajuan ${selected.item}? Tindakan ini tidak dapat dibatalkan.`}
-          confirmLabel="Batalkan Request"
+          title="Batalkan pembelian"
+          description={`Batalkan pembelian ${selected.item}? Record tetap tersimpan dengan status Dibatalkan. Tindakan ini tidak dapat diurungkan.`}
+          confirmLabel="Batalkan pembelian"
           onConfirm={async () => {
-            const updated = await cancelRequestApi(selected.id, selected.revision);
+            const updated = await cancelRequestApi(selected.id, selected.revision).catch(
+              async (error) => {
+                await fetchRequestByIdApi(selected.id)
+                  .then(syncSingleRequestFromServer)
+                  .catch(() => undefined);
+                throw error;
+              },
+            );
             syncSingleRequestFromServer(updated);
-            await queryClient.invalidateQueries({ queryKey: ['requests'] });
+            await Promise.all([
+              Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['requests'] }),
+                queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+              ]),
+              queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+              queryClient.invalidateQueries({ queryKey: ['research-types'] }),
+            ]);
             toast.success('Request berhasil dibatalkan.');
           }}
           onClose={close}

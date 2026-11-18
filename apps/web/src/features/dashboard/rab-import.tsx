@@ -1,3 +1,9 @@
+import { TableFilters } from './table-filters';
+import { useTableFilters } from './use-table-filters';
+import { attribute } from './table-filter-definitions';
+import type { FilterColumn } from './table-filtering';
+import { matchesFilters } from './table-filtering';
+import { rabItemFilterColumns } from './table-filter-definitions';
 import Decimal from 'decimal.js';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -44,6 +50,24 @@ const blank = (): DraftRow => ({
   values: { name: '', quantity: 1, unit: 'unit', unitPrice: '', notes: '' },
 });
 
+const draftColumns: FilterColumn<DraftRow>[] = [
+  ...rabItemFilterColumns.map((column) => ({
+    ...column,
+    getValue: (row: DraftRow) => column.getValue({ ...row.values, id: row.id }),
+  })),
+  attribute(
+    'valid',
+    'Baris valid',
+    'boolean',
+    (row) => rabItemInputSchema.safeParse(row.values).success,
+  ),
+  attribute('validation', 'Hasil validasi', 'text', (row) =>
+    rabItemInputSchema
+      .safeParse(row.values)
+      .error?.issues.map((issue) => issue.message)
+      .join('; '),
+  ),
+];
 export function RabImporter({
   onClose,
   onImported,
@@ -62,6 +86,9 @@ export function RabImporter({
   const [locale, setLocale] = useState<'id' | 'standard'>('id');
   const [stage, setStage] = useState<'file' | 'mapping' | 'review'>('file');
   const [rows, setRows] = useState<DraftRow[]>([]);
+  const tableFilters = useTableFilters('rabImport', draftColumns, { local: true });
+  const [visibleRowIds, setVisibleRowIds] = useState<string[] | null>(null);
+  const visibleRows = visibleRowIds ? rows.filter((row) => visibleRowIds.includes(row.id)) : rows;
   const [skipped, setSkipped] = useState(0);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -73,7 +100,7 @@ export function RabImporter({
   const { back } = useRecordNavigation('/requests/rab');
   const { guard, markSaved } = useUnsavedChanges(Boolean(file || name || reading), saving);
   const invalid = rows.filter((row) => !rabItemInputSchema.safeParse(row.values).success).length;
-  const page = Math.min(pageValue, Math.max(1, Math.ceil(rows.length / size)));
+  const page = Math.min(pageValue, Math.max(1, Math.ceil(visibleRows.length / size)));
   const sheet = sheets.at(Number(sheetIndex));
   const total = rows.reduce((sum, row) => {
     const value = rabItemInputSchema.safeParse(row.values);
@@ -323,7 +350,9 @@ export function RabImporter({
                 className={styles.secondaryButton}
                 disabled={rows.length >= 1000 || saving}
                 onClick={() => {
-                  setRows((current) => [...current, blank()]);
+                  const added = blank();
+                  setRows((current) => [...current, added]);
+                  setVisibleRowIds((current) => (current ? [...current, added.id] : null));
                   setPage(Math.ceil((rows.length + 1) / size));
                 }}
               >
@@ -331,6 +360,39 @@ export function RabImporter({
                 Tambah baris
               </button>
             </div>
+            <TableFilters
+              {...tableFilters}
+              onApplied={() => setPage(1)}
+              apply={(rule) => {
+                const next = [
+                  ...tableFilters.rules.filter((item) => item.field !== rule.field),
+                  rule,
+                ];
+                tableFilters.apply(rule);
+                setVisibleRowIds(
+                  rows
+                    .filter((row) => matchesFilters(row, next, draftColumns))
+                    .map((row) => row.id),
+                );
+              }}
+              remove={(field) => {
+                const next = tableFilters.rules.filter((rule) => rule.field !== field);
+                tableFilters.remove(field);
+                setVisibleRowIds(
+                  rows
+                    .filter((row) => matchesFilters(row, next, draftColumns))
+                    .map((row) => row.id),
+                );
+              }}
+              clear={() => {
+                tableFilters.clear();
+                setVisibleRowIds(null);
+              }}
+            />
+            <p className={styles.hint}>
+              Filter hanya mengatur pratinjau. Semua {rows.length} baris diperiksa saat disimpan;
+              terapkan ulang filter setelah mengedit.
+            </p>
             <div
               className={styles.tableWrap}
               tabIndex={0}
@@ -356,7 +418,7 @@ export function RabImporter({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice((page - 1) * size, page * size).map((row, index) => {
+                  {visibleRows.slice((page - 1) * size, page * size).map((row, index) => {
                     const number = (page - 1) * size + index + 1;
                     const result = rabItemInputSchema.safeParse(row.values);
                     return (
@@ -449,7 +511,7 @@ export function RabImporter({
               </table>
             </div>
             <Pagination
-              count={rows.length}
+              count={visibleRows.length}
               page={page}
               pageSize={size}
               onPage={setPage}

@@ -1,3 +1,17 @@
+> Pembaruan 19 November 2026: uraian bertanggal 17 November di bawah merupakan baseline arsitektur. Kontrak revisi yang telah diimplementasikan dijelaskan pada bagian pembaruan ini dan [endpoint backend](../backend/URL-ENDPOINTS.md).
+
+## Revisi pembelian dan RAB server
+
+RabDocument/RabItem/RabSourceFile menyimpan versi, baris Decimal, dan byte sumber di PostgreSQL. Satu versi aktif per riset dijaga unique partial index. PurchaseRequest menyimpan purchaseKind nullable dan FK rabSourceItemId; ID sumber lokal lama dipertahankan sampai pencocokan migrasi yang tepat. Klasifikasi null berarti belum diketahui. Endpoint migrasi lokal idempoten, menolak isi berbeda untuk identitas yang sama, dan menyediakan pemulihan file hilang. RAB aktif bukan perubahan alokasi riset.
+
+RequestReplacementCase menyimpan awaiting_link → awaiting_review → resolved. Review ditolak kembali ke awaiting_link; proposal historis menyimpan proposedByRole=admin dan hak review pemilik. Conditional UPDATE pada revision/status/deleted mengunci request; mutasi dana memakai Serializable dan retry terbatas untuk P2034. Pemeriksaan alokasi riset memakai transaksi yang sama. Histori/notifikasi mengikuti commit atau rollback request. Pembatalan sendiri hanya pending_review, mempertahankan record.
+
+PurchaseAnalyticsService membaca satu snapshot RepeatableRead: Total RAB aktif pada riset penugasan, invoice request sendiri pada ordered/in_transit/delivered/completed, serta jumlah dibatalkan. Nominal berupa string desimal; estimasi tidak menggantikan invoice yang hilang. Nilai belum terklasifikasi/invoice tidak lengkap diberi indikator. Nilai RAB riset dan pembelian pribadi mempunyai cakupan yang disebutkan pada UI.
+
+Frontend memakai parser Zod, React Query, dan snapshot sebagai cache. Kegagalan mutasi impor tidak lagi menghasilkan keberhasilan lokal. RAB diambil pada hydration sesi; file server selalu melalui endpoint berotorisasi. Filter generik bertipe digunakan oleh semua tabel; registry kolom memetakan nilai domain, tidak mengikat predicate ke teks presentasi.
+
+---
+
 # Analisis Struktur dan Sistem STAS-RG
 
 Diperiksa terhadap backend `e9ed457` dan perubahan frontend lokal pada **17 November 2026**. Dokumen ini menjelaskan implementasi yang ditemukan, bukan sekadar rencana pada spesifikasi lama. Panduan menjalankan aplikasi ada di [SETUP.md](../getting-started/SETUP.md).

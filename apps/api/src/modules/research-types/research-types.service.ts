@@ -1,3 +1,4 @@
+import { serializable } from '../purchase-requests/purchase-request-transaction';
 import {
   BadRequestException,
   ConflictException,
@@ -120,45 +121,47 @@ export class ResearchTypesService {
   }
 
   async update(id: string, dto: UpdateResearchTypeDto): Promise<ResearchTypeItem> {
-    const existing = await this.prisma.researchType.findUnique({
-      where: { id },
-    });
-
-    if (!existing) {
-      throw new NotFoundException('Jenis riset tidak ditemukan.');
-    }
-
-    if (dto.name !== undefined) {
-      await this.ensureUniqueName(dto.name, id);
-    }
-
-    const usage = await this.usageProvider.getUsageForSingle(id);
-    const nextAllocated =
-      dto.allocated !== undefined ? new Prisma.Decimal(dto.allocated) : existing.allocated;
-
-    if (nextAllocated.lt(usage.committed)) {
-      throw new BadRequestException(
-        'Alokasi tidak boleh lebih kecil daripada dana yang digunakan.',
-      );
-    }
-
-    try {
-      const updated = await this.prisma.researchType.update({
+    return serializable(this.prisma, async (tx) => {
+      const existing = await tx.researchType.findUnique({
         where: { id },
-        data: {
-          ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.description !== undefined ? { description: dto.description } : {}),
-          ...(dto.allocated !== undefined ? { allocated: nextAllocated } : {}),
-        },
       });
 
-      return this.toResearchTypeItem(updated, usage);
-    } catch (error: unknown) {
-      if (isPrismaUniqueError(error)) {
-        throw new ConflictException('Nama jenis riset sudah digunakan.');
+      if (!existing) {
+        throw new NotFoundException('Jenis riset tidak ditemukan.');
       }
-      throw error;
-    }
+
+      if (dto.name !== undefined) {
+        await this.ensureUniqueName(dto.name, id);
+      }
+
+      const usage = await this.usageProvider.getUsageForSingle(id, tx);
+      const nextAllocated =
+        dto.allocated !== undefined ? new Prisma.Decimal(dto.allocated) : existing.allocated;
+
+      if (nextAllocated.lt(usage.committed)) {
+        throw new BadRequestException(
+          'Alokasi tidak boleh lebih kecil daripada dana yang digunakan.',
+        );
+      }
+
+      try {
+        const updated = await tx.researchType.update({
+          where: { id },
+          data: {
+            ...(dto.name !== undefined ? { name: dto.name } : {}),
+            ...(dto.description !== undefined ? { description: dto.description } : {}),
+            ...(dto.allocated !== undefined ? { allocated: nextAllocated } : {}),
+          },
+        });
+
+        return this.toResearchTypeItem(updated, usage);
+      } catch (error: unknown) {
+        if (isPrismaUniqueError(error)) {
+          throw new ConflictException('Nama jenis riset sudah digunakan.');
+        }
+        throw error;
+      }
+    });
   }
 
   async remove(id: string): Promise<{ id: string; deleted: true }> {

@@ -15,6 +15,7 @@ describe('ResearchTypesService & DTO Validation', () => {
   let service: ResearchTypesService;
 
   const mockPrisma = {
+    $transaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn(mockPrisma),
     researchType: {
       findMany: vi.fn(() => Promise.resolve([...records.values()])),
       findUnique: vi.fn(({ where }: { where: { id: string } }) =>

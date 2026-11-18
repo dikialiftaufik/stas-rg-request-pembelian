@@ -89,7 +89,7 @@ export function RequestEditor({
   const [expectedRevision] = useState(request?.revision);
   const limits = requestDateLimits();
   const [params] = useSearchParams();
-  const documents = user ? scopedRabs(data, user).filter((doc) => doc.active) : [];
+  const documents = user ? scopedRabs(data, user).filter((doc) => doc.active && doc.server) : [];
   const initialDoc = documents.find((doc) => doc.id === params.get('sourceRab'));
   const initialItem = initialDoc?.items.find((item) => item.id === params.get('sourceItem'));
   const schema = requestInputSchema
@@ -193,12 +193,16 @@ export function RequestEditor({
             })
           : await createRequestApi({
               ...basePayload,
+              sourceMode: values.sourceMode,
               rabDocumentId: values.sourceMode === 'rab' ? values.documentId : null,
               rabItemId: values.sourceMode === 'rab' ? values.itemId : null,
             });
         syncSingleRequestFromServer(saved);
         await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ['requests'] }),
+          Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['requests'] }),
+            queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+          ]),
           queryClient.invalidateQueries({ queryKey: ['research-types'] }),
         ]);
         toast.success(request ? 'Request berhasil diperbarui.' : 'Request berhasil diajukan.');

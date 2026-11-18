@@ -1,3 +1,7 @@
+import { PurchaseCancelButton } from './purchase-cancel-button';
+import { purchaseKindLabel } from '../demo/purchase-policy';
+import { fetchRabByIdApi } from '../rab/api';
+import { syncSingleRabFromServer } from '../demo/store';
 import { Fragment, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -180,6 +184,8 @@ export function RequestRecordPage({
   }
   if (!request) return <UnavailablePage back={back} />;
   if (['edit', 'status'].includes(mode) && user.role !== 'admin') return <AccessDenied />;
+  if (mode === 'edit' && ['cancelled', 'rejected', 'completed'].includes(request.status))
+    return <UnavailablePage title="Request dengan status akhir tidak dapat diedit" back={back} />;
   if (mode === 'edit' && replacementBlocked(request))
     return (
       <RecordPage title="Pembelian dijeda" back={back}>
@@ -241,10 +247,13 @@ export function RequestRecordPage({
       title={request.item}
       back={back}
       actions={
-        user.role === 'admin' && (
+        user.role === 'admin' &&
+        !['cancelled', 'rejected', 'completed'].includes(request.status) ? (
           <Link className={styles.secondaryButton} to={link(`/requests/${request.id}/edit`)}>
             Edit barang
           </Link>
+        ) : (
+          <PurchaseCancelButton request={request} />
         )
       }
       aside={
@@ -300,7 +309,11 @@ export function RequestRecordPage({
           </RecordCard>
           {request.rabDocumentId && (
             <RecordCard title="RAB sumber">
-              <p className={styles.hint}>Versi sumber tetap mengikuti saat barang diajukan.</p>
+              <p className={styles.hint}>
+                {request.rabSourceItemId
+                  ? 'Versi sumber tetap mengikuti saat barang diajukan.'
+                  : 'Sumber RAB belum tersinkron.'}
+              </p>
               <Link className={styles.textLink} to={link(`/requests/rab/${request.rabDocumentId}`)}>
                 Lihat barang RAB
               </Link>
@@ -314,6 +327,7 @@ export function RequestRecordPage({
           {[
             ['Pengaju', owner?.name ?? (request.ownerId ? '—' : 'Data impor')],
             ['Riset', research?.name],
+            ['Jenis', purchaseKindLabel(request)],
             ['Tanggal diajukan', formatDate(request.createdAt)],
             ['Tanggal kebutuhan', formatDate(request.requiredDate)],
             ['Catatan', request.notes || '—'],
@@ -324,14 +338,14 @@ export function RequestRecordPage({
             </div>
           ))}
           <div>
-            <dt>Status pengajuan</dt>
+            <dt>Status pelaporan</dt>
             <dd>
               <SubmissionStatusCell request={request} />
             </dd>
           </div>
         </dl>
         <p className={styles.hint}>
-          Status pengajuan dicatat Admin, terpisah dari tahapan pembelian barang.
+          Status pelaporan dicatat Admin, terpisah dari tahapan pembelian barang.
         </p>
         {request.url && (
           <a className={styles.textLink} href={request.url} target="_blank" rel="noreferrer">
@@ -533,6 +547,15 @@ export function RabRecordPage({ importing = false }: { importing?: boolean }) {
   const { user } = useDemo();
   const navigate = useNavigate();
   const { back } = useRecordNavigation('/requests/rab');
+  const rabQuery = useQuery({
+    queryKey: ['rabs', 'detail', rabId],
+    queryFn: () => fetchRabByIdApi(rabId ?? ''),
+    enabled: !!user && !!rabId && !importing,
+  });
+  useEffect(() => {
+    if (rabQuery.data) syncSingleRabFromServer(rabQuery.data);
+  }, [rabQuery.data]);
+  if (rabQuery.isLoading && !importing) return <p role="status">Memuat RAB…</p>;
   if (importing)
     return user?.role === 'admin' ? (
       <RabImporter
@@ -546,13 +569,15 @@ export function RabRecordPage({ importing = false }: { importing?: boolean }) {
     ) : (
       <AccessDenied />
     );
-  const doc = (() => {
-    try {
-      return visibleRab(rabId ?? '');
-    } catch {
-      return null;
-    }
-  })();
+  const doc =
+    rabQuery.data ??
+    (() => {
+      try {
+        return visibleRab(rabId ?? '');
+      } catch {
+        return null;
+      }
+    })();
   return doc ? (
     <RecordPage title={doc.name} back={back} section="RAB">
       <RabDetails doc={doc} />
@@ -602,7 +627,12 @@ export function NotificationsPage() {
   const markRead = (ids?: string[]) => {
     markNotificationsRead(ids);
     void markNotificationsReadApi(ids)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['requests'] }))
+      .then(() =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['requests'] }),
+          queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+        ]),
+      )
       .catch(() => undefined);
   };
   return (

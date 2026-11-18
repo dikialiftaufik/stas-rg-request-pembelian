@@ -58,7 +58,10 @@ export function RequestStatusEditor({
       });
       syncSingleRequestFromServer(updated);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['requests'] }),
+          queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+        ]),
         queryClient.invalidateQueries({ queryKey: ['research-types'] }),
       ]);
       toast.success(`Status ${request.item} berhasil diperbarui.`);

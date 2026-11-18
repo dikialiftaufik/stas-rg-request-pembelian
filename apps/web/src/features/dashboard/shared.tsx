@@ -112,10 +112,16 @@ export function ConfirmDialog({
   onConfirm: () => void | Promise<void>;
   onClose: () => void;
 }) {
+  const submitLock = useRef(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal
+      title={title}
+      onClose={() => {
+        if (!submitLock.current) onClose();
+      }}
+    >
       <p className={styles.dialogDescription}>{description}</p>
       {error && (
         <p className={styles.formError} role="alert">
@@ -138,6 +144,8 @@ export function ConfirmDialog({
           disabled={isSubmitting}
           aria-busy={isSubmitting}
           onClick={() => {
+            if (submitLock.current) return;
+            submitLock.current = true;
             void (async () => {
               setError('');
               setIsSubmitting(true);
@@ -149,6 +157,7 @@ export function ConfirmDialog({
                   cause instanceof Error ? cause.message : 'Tindakan gagal. Silakan coba lagi.',
                 );
               } finally {
+                submitLock.current = false;
                 setIsSubmitting(false);
               }
             })();
@@ -191,6 +200,7 @@ export function Field({
 export function StatusBadge({ status }: { status: RequestStatus }) {
   return (
     <Badge className={styles.statusBadge} data-status={status}>
+      {status === 'cancelled' && <XMarkIcon aria-hidden="true" />}
       {statusLabelMap.get(status)}
     </Badge>
   );
