@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import logoUrl from '../../../../../assets/img/logo-stas-rg.png';
+import logoUrl from '../../assets/brand/logo-primary.png';
 import { LoginBrandPanel } from './login-brand-panel';
 import { LoginForm } from './login-form';
 import styles from './login.module.css';
@@ -24,8 +24,8 @@ export function LoginPage() {
             className={styles.logo}
             src={logoUrl}
             alt="STAS Research Group"
-            width={80}
-            height={80}
+            width={96}
+            height={96}
           />
         </header>
         <main id="konten" tabIndex={-1} className={styles.content}>

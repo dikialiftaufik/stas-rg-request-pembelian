@@ -73,7 +73,7 @@ test('invoice dapat dipratinjau, diganti dan dibaca Pengaju setelah refresh', as
   await page.getByLabel('File invoice', { exact: true }).setInputFiles({
     name: 'invoice.png',
     mimeType: 'image/png',
-    buffer: await readFile('../../assets/img/logo-stas-rg.png'),
+    buffer: await readFile('src/assets/brand/logo-primary.png'),
   });
   await page.getByLabel('Tautan invoice (opsional)').fill('https://example.test/invoice');
   await page.getByRole('button', { name: 'Simpan invoice' }).click();
@@ -174,7 +174,7 @@ test('XLSX multi-sheet mempertahankan angka numerik dan pembatalan tidak menyimp
 
 test('periode URL dan Excel memakai seluruh hasil filter', async ({ page }) => {
   await signIn(page);
-  expect(await page.locator('link[rel="icon"]').getAttribute('href')).toContain('logo-stas-rg');
+  expect(await page.locator('link[rel="icon"]').getAttribute('href')).toContain('logo-submark');
   await page.goto('/requests?page=3');
   await page.getByRole('button', { name: 'Rentang tanggal pengajuan: Semua tanggal' }).click();
   await page.getByLabel('Dari tanggal', { exact: true }).fill('2000-01-01');

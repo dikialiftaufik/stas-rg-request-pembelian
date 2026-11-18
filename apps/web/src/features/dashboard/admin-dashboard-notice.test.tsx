@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from '@/App';
@@ -11,9 +11,11 @@ import {
   logoutDemo,
 } from '../demo/store';
 import { createSeed } from '../demo/seed';
+import { signInTestUser } from '@/test/auth';
+import { testApi } from '@/test/api-server';
 
-function renderDashboard(role: 'admin' | 'pengaju' = 'admin') {
-  loginDemo(`${role}@gmail.com`, `${role}123`);
+async function renderDashboard(role: 'admin' | 'pengaju' = 'admin') {
+  await signInTestUser(role);
   window.history.replaceState({}, '', '/dashboard');
   return render(
     <AppProviders>
@@ -26,7 +28,7 @@ function popup() {
 }
 describe('pemberitahuan pertama sesi Admin', () => {
   it('merangkum semua pending, menampilkan tiga terbaru dan tidak menandai lonceng dibaca', async () => {
-    renderDashboard();
+    await renderDashboard();
     expect(popup()).toBeVisible();
     expect(popup()).toHaveAccessibleDescription(/4 request menunggu persetujuan/);
     expect(screen.getByText('Oscilloscope Digital', { selector: 'strong' })).toBeVisible();
@@ -43,7 +45,7 @@ describe('pemberitahuan pertama sesi Admin', () => {
   });
   it('X menutup popup, navigasi dan remount setelah refresh tidak mengulanginya', async () => {
     const user = userEvent.setup();
-    const view = renderDashboard();
+    const view = await renderDashboard();
     await user.click(screen.getByRole('button', { name: 'Tutup pemberitahuan' }));
     await user.click(screen.getByRole('link', { name: 'Pembelian Barang' }));
     await user.click(screen.getByRole('link', { name: 'Dashboard' }));
@@ -58,29 +60,29 @@ describe('pemberitahuan pertama sesi Admin', () => {
     expect(popup()).not.toBeInTheDocument();
   }, 15000);
   it('mendukung Escape manual dan mengulang hanya setelah login sukses berikutnya', async () => {
-    const view = renderDashboard();
+    const view = await renderDashboard();
     await userEvent.setup().keyboard('{Escape}');
     expect(popup()).not.toBeInTheDocument();
     view.unmount();
     expect(loginDemo('admin@gmail.com', 'salah')).toBe(false);
     expect(getSnapshot().adminNoticeSeen).toBe(true);
     logoutDemo();
-    renderDashboard();
+    await renderDashboard();
     expect(popup()).toBeVisible();
   });
   it('CTA mengarah ke daftar pending tanpa menumpuk dialog', async () => {
     const user = userEvent.setup();
-    renderDashboard();
+    await renderDashboard();
     await user.click(screen.getByRole('link', { name: 'Tinjau request' }));
     expect(window.location.pathname).toBe('/requests');
     expect(window.location.search).toBe('?status=pending_review');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
-  it('tidak menampilkan popup untuk Pengaju', () => {
-    renderDashboard('pengaju');
+  it('tidak menampilkan popup untuk Pengaju', async () => {
+    await renderDashboard('pengaju');
     expect(popup()).not.toBeInTheDocument();
   });
-  it('snapshot lama dibaca dan tidak menampilkan popup kosong', () => {
+  it('snapshot lama dibaca dan tidak menampilkan popup kosong', async () => {
     const data = createSeed();
     sessionStorage.setItem(
       DEMO_STORAGE_KEY,
@@ -91,6 +93,8 @@ describe('pemberitahuan pertama sesi Admin', () => {
       }),
     );
     reloadDemoState();
+    testApi.replaceSnapshot(getSnapshot());
+    testApi.authenticate('admin');
     window.history.replaceState({}, '', '/dashboard');
     render(
       <AppProviders>
@@ -98,6 +102,6 @@ describe('pemberitahuan pertama sesi Admin', () => {
       </AppProviders>,
     );
     expect(popup()).not.toBeInTheDocument();
-    expect(getSnapshot().adminNoticeSeen).toBe(true);
+    await waitFor(() => expect(getSnapshot().adminNoticeSeen).toBe(true));
   });
 });

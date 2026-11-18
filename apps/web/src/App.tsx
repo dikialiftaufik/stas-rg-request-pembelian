@@ -1,7 +1,7 @@
 import { RequestImportPage } from './features/dashboard/request-import';
 import { RequestExportPage } from './features/dashboard/request-export';
 import { ReplacementPage } from './features/dashboard/replacement';
-import logoUrl from '../../../assets/img/logo-stas-rg.png';
+import logoUrl from './assets/brand/logo-secondary.png';
 import { Link, Outlet, Route, Routes, Navigate, useLocation } from 'react-router';
 import { Button } from './components/ui/button';
 import { LoginRoute, SessionGate, AdminGate } from './features/auth/session-routes';
@@ -26,8 +26,8 @@ function About() {
         proses pembelian, serta membantu Admin meninjau dan mengelola Pembelian Barang.
       </p>
       <p className="leading-7">
-        Mode demo menggunakan data contoh yang tersimpan selama tab terbuka. Data dan pemeriksaan
-        akses pada demo ini merupakan simulasi frontend.
+        Akun dan data pembelian disimpan melalui server STAS-RG dengan hak akses sesuai peran.
+        Dokumen RAB saat ini masih tersimpan di browser tempat dokumen diimpor.
       </p>
       <Button asChild>
         <Link to="/">Kembali ke beranda</Link>
@@ -63,9 +63,11 @@ function WorkspaceLayout() {
             aria-label="STAS-RG beranda"
             className="flex items-center gap-2 rounded font-bold focus-visible:outline-2 focus-visible:outline-offset-4"
           >
-            <img src={logoUrl} alt="" width={28} height={34} /> STAS-RG
+            <img src={logoUrl} alt="" width={144} height={48} />
           </Link>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium">Mode demo</span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium">
+            Pembelian Barang
+          </span>
         </div>
       </header>
       <main id="konten" className="mx-auto max-w-4xl px-6 py-12 sm:py-16">

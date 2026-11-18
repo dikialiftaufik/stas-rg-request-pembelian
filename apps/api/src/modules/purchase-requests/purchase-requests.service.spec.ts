@@ -87,8 +87,7 @@ function createInMemoryService() {
     identifier: '19870001',
     email: 'admin@gmail.com',
     role: 'admin',
-    isActive: true,
-    createdAt: new Date('2026-01-01T00:00:00Z'),
+    createdAt: '2026-01-01T00:00:00.000Z',
   };
   const pengajuA: AuthenticatedUser = {
     id: 'pengaju-a',
@@ -96,8 +95,7 @@ function createInMemoryService() {
     identifier: '2201001',
     email: 'pengaju.a@stas-rg.ac.id',
     role: 'pengaju',
-    isActive: true,
-    createdAt: new Date('2026-01-02T00:00:00Z'),
+    createdAt: '2026-01-02T00:00:00.000Z',
   };
   const pengajuB: AuthenticatedUser = {
     id: 'pengaju-b',
@@ -105,15 +103,14 @@ function createInMemoryService() {
     identifier: '2201002',
     email: 'pengaju.b@stas-rg.ac.id',
     role: 'pengaju',
-    isActive: true,
-    createdAt: new Date('2026-01-03T00:00:00Z'),
+    createdAt: '2026-01-03T00:00:00.000Z',
   };
 
   const users = [
     { ...adminUser, researchAssignments: [] as Array<{ researchId: string }> },
     { ...pengajuA, researchAssignments: [{ researchId: 'research-a' }] },
     { ...pengajuB, researchAssignments: [{ researchId: 'research-b' }] },
-  ];
+  ].map((user) => ({ ...user, isActive: true, createdAt: new Date(user.createdAt) }));
   const researchTypes = [
     {
       id: 'research-a',
@@ -159,7 +156,11 @@ function createInMemoryService() {
 
   const db = {
     user: {
-      findMany: ({ where }: { where?: { id?: { in?: string[] }; role?: string; isActive?: boolean } }) =>
+      findMany: ({
+        where,
+      }: {
+        where?: { id?: { in?: string[] }; role?: string; isActive?: boolean };
+      }) =>
         Promise.resolve(
           users.filter((u) => {
             if (where?.id?.in && !where.id.in.includes(u.id)) return false;
@@ -245,17 +246,16 @@ function createInMemoryService() {
         requests.unshift(created);
         return Promise.resolve(cloneForRead(created));
       },
-      update: ({
-        where,
-        data,
-      }: {
-        where: { id: string };
-        data: Record<string, unknown>;
-      }) => {
+      update: ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
         const found = requests.find((r) => r.id === where.id);
         if (!found) throw new Error('Not found');
         for (const [key, value] of Object.entries(data)) {
-          if (key === 'revision' && typeof value === 'object' && value !== null && 'increment' in value) {
+          if (
+            key === 'revision' &&
+            typeof value === 'object' &&
+            value !== null &&
+            'increment' in value
+          ) {
             found.revision += (value as { increment: number }).increment;
           } else {
             (found as unknown as Record<string, unknown>)[key] = value;
@@ -385,11 +385,7 @@ function createInMemoryService() {
     userNotification: {
       findMany: ({ where }: { where: { recipientId: string } }) =>
         Promise.resolve(notifications.filter((n) => n.recipientId === where.recipientId)),
-      create: ({
-        data,
-      }: {
-        data: { recipientId: string; requestId: string; message: string };
-      }) => {
+      create: ({ data }: { data: { recipientId: string; requestId: string; message: string } }) => {
         const entry = {
           id: nextId('notif'),
           ...data,
@@ -634,6 +630,7 @@ describe('PurchaseRequestsService', () => {
         amount: '3200000',
         invoiceDate: '2026-11-05',
         url: '',
+        expectedUpdatedAt: null,
         expectedRevision: delivered.revision,
       },
       {

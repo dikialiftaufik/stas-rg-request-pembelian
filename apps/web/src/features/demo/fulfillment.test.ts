@@ -22,9 +22,15 @@ describe('invoice metadata and legacy fulfillment', () => {
     await expect(saveInvoice({ ...input, amount: '0' })).rejects.toThrow();
     const before = JSON.stringify(getSnapshot());
     for (const number of ['', '   ', '1'.repeat(121)])
-      await expect(saveInvoice({ ...input, number })).rejects.toThrow(/invoice/);
+      await expect(saveInvoice({ ...input, number })).rejects.toHaveProperty(
+        'message',
+        expect.stringMatching(/invoice/),
+      );
     expect(JSON.stringify(getSnapshot())).toBe(before);
-    await expect(saveInvoice({ ...input, invoiceDate: '2999-01-01' })).rejects.toThrow(/hari ini/);
+    await expect(saveInvoice({ ...input, invoiceDate: '2999-01-01' })).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/hari ini/),
+    );
     await saveInvoice({ ...input, number: '  000123/INV  ' });
     expect(visibleRequest('request-2').invoice).toMatchObject({
       amount: '12000000.25',
@@ -75,7 +81,7 @@ describe('invoice metadata and legacy fulfillment', () => {
         expectedStatus: 'delivered',
         nextStatus: 'completed',
       }),
-    ).rejects.toThrow(/invoice/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/invoice/));
     expect(visibleRequest(input.requestId).status).toBe('delivered');
   });
 });

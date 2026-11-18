@@ -6,16 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/ui/field';
 import { useDemo } from '../demo/use-demo';
-import {
-  replacementBlocked,
-  scopedRequests,
-  syncSingleRequestFromServer,
-} from '../demo/store';
-import {
-  fetchRequestByIdApi,
-  proposeReplacementApi,
-  respondReplacementApi,
-} from '../requests/api';
+import { replacementBlocked, scopedRequests, syncSingleRequestFromServer } from '../demo/store';
+import { fetchRequestByIdApi, proposeReplacementApi, respondReplacementApi } from '../requests/api';
 import {
   replacementInputSchema,
   formatMoney,
@@ -28,6 +20,7 @@ import { RecordCard, RecordPage, UnavailablePage } from './record-page';
 import { useRecordNavigation, useUnsavedChanges, recordDestination } from './record-navigation';
 import { Field } from './shared';
 import { fieldAttributes } from './form-utils';
+import { pendingReplacement } from '../demo/replacement-review';
 import styles from './dashboard.module.css';
 
 export function ReplacementBranch({
@@ -187,7 +180,7 @@ function ReplacementEditor({ request }: { request: DemoRequest }) {
   const latest = request.replacements.at(-1);
   const eligible = ['approved', 'ordered'].includes(request.status);
   const mayPropose = user?.role === 'admin' && eligible && latest?.status !== 'pending';
-  const mayRespond = user?.role === 'pengaju' && latest?.status === 'pending' && eligible;
+  const mayRespond = !!pendingReplacement(request, user);
   const { guard, markSaved } = useUnsavedChanges(
     (mayPropose && isDirty) || (mayRespond && !!response),
     isSubmitting || responding,
@@ -339,40 +332,100 @@ function ReplacementEditor({ request }: { request: DemoRequest }) {
           </form>
         ) : latest ? (
           <>
-            <dl className={styles.detailGrid}>
-              <div>
-                <dt>Harga sebelumnya</dt>
-                <dd>{formatMoney(latest.previousUnitPrice)}</dd>
-              </div>
-              <div>
-                <dt>Harga pengganti</dt>
-                <dd>{formatMoney(latest.unitPrice)}</dd>
-              </div>
-              <div>
-                <dt>Total pengganti</dt>
-                <dd>
-                  {formatMoney(
-                    requestTotal({ unitPrice: latest.unitPrice, quantity: request.quantity }),
-                  )}
-                </dd>
-              </div>
-            </dl>
-            {latest.previousUrl && (
-              <p>
-                <a
-                  className={styles.textLink}
-                  href={latest.previousUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Buka tautan sebelumnya
-                </a>
+            {mayRespond && (
+              <p className={styles.reviewGuidance}>
+                Pembelian dijeda sampai Anda menanggapi penawaran ini.
               </p>
             )}
-            <p>
-              <a className={styles.textLink} href={latest.url} target="_blank" rel="noreferrer">
-                Buka tautan pengganti
-              </a>
+            <div className={styles.offerComparison}>
+              <section aria-label="Penawaran sebelumnya">
+                <h3>Penawaran sebelumnya</h3>
+                <dl className={styles.summaryValues}>
+                  <div>
+                    <dt>Harga satuan</dt>
+                    <dd>{formatMoney(latest.previousUnitPrice)}</dd>
+                  </div>
+                  <div>
+                    <dt>Jumlah</dt>
+                    <dd>
+                      {request.quantity} {request.unit}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Total sebelumnya</dt>
+                    <dd>
+                      {formatMoney(
+                        requestTotal({
+                          unitPrice: latest.previousUnitPrice,
+                          quantity: request.quantity,
+                        }),
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {latest.previousUrl ? (
+                  <a
+                    className={styles.textLink}
+                    href={latest.previousUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Buka tautan sebelumnya
+                  </a>
+                ) : (
+                  <p className={styles.hint}>Tautan sebelumnya belum dicatat.</p>
+                )}
+              </section>
+              <section aria-label="Penawaran pengganti">
+                <h3>Penawaran pengganti</h3>
+                <dl className={styles.summaryValues}>
+                  <div>
+                    <dt>Harga satuan</dt>
+                    <dd>{formatMoney(latest.unitPrice)}</dd>
+                  </div>
+                  <div>
+                    <dt>Jumlah</dt>
+                    <dd>
+                      {request.quantity} {request.unit}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Total pengganti</dt>
+                    <dd>
+                      {formatMoney(
+                        requestTotal({ unitPrice: latest.unitPrice, quantity: request.quantity }),
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                <a className={styles.textLink} href={latest.url} target="_blank" rel="noreferrer">
+                  Buka tautan pengganti
+                </a>
+              </section>
+            </div>
+            <p className={styles.offerDifference}>
+              Selisih total:{' '}
+              <strong>
+                {formatMoney(
+                  requestTotal({ unitPrice: latest.unitPrice, quantity: request.quantity }).minus(
+                    requestTotal({
+                      unitPrice: latest.previousUnitPrice,
+                      quantity: request.quantity,
+                    }),
+                  ),
+                )}
+              </strong>{' '}
+              (
+              {requestTotal({ unitPrice: latest.unitPrice, quantity: 1 }).eq(
+                latest.previousUnitPrice,
+              )
+                ? 'harga tetap'
+                : requestTotal({ unitPrice: latest.unitPrice, quantity: 1 }).gt(
+                      latest.previousUnitPrice,
+                    )
+                  ? 'lebih tinggi'
+                  : 'lebih rendah'}
+              )
             </p>
             <p>Alasan Admin: {latest.reason}</p>
             {mayRespond && (

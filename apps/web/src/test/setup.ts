@@ -1,11 +1,26 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { resetDemoState } from '../features/demo/store';
+import type * as SeedModule from '../features/demo/seed';
+import { authSession } from '../features/auth/auth-provider';
+import { apiServer, testApi } from './api-server';
+
+// Legacy domain tests use deterministic fixtures; live startup keeps an empty API cache.
+vi.mock('../features/demo/seed', async (importOriginal) => {
+  const actual = await importOriginal<typeof SeedModule>();
+  const { createDemoFixture } = await import('./demo-fixture');
+  return { ...actual, createSeed: createDemoFixture };
+});
 
 window.scrollTo = vi.fn();
 
+beforeAll(() => apiServer.listen({ onUnhandledFrame: 'error' }));
+afterAll(() => apiServer.close());
 beforeEach(() => {
+  authSession.invalidate();
+  apiServer.resetHandlers();
+  testApi.reset();
   window.history.replaceState({}, '', '/');
   sessionStorage.clear();
   resetDemoState();
@@ -24,6 +39,7 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', {
 });
 afterEach(() => {
   cleanup();
+  authSession.invalidate();
 });
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

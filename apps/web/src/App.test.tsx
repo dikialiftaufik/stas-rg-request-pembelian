@@ -3,19 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { AppProviders } from '@/test/app-providers';
-import { loginDemo } from './features/demo/store';
+import { signInTestUser } from './test/auth';
 
-function renderApp() {
-  return render(
+async function renderApp() {
+  const view = render(
     <AppProviders>
       <App />
     </AppProviders>,
   );
+  await waitFor(() => expect(screen.queryByText('Memeriksa sesi aktif…')).not.toBeInTheDocument());
+  await screen.findByRole('heading', { level: 1, hidden: true });
+  return view;
 }
 
 describe('halaman login', () => {
-  it('menampilkan form dengan password tersembunyi dan tanpa error awal', () => {
-    renderApp();
+  it('menampilkan form dengan password tersembunyi dan tanpa error awal', async () => {
+    await renderApp();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Selamat datang kembali.');
     expect(document.title).toBe('Masuk | STAS-RG Pembelian Barang');
     expect(screen.getByRole('img', { name: 'STAS Research Group' })).toBeVisible();
@@ -29,7 +32,7 @@ describe('halaman login', () => {
 
   it('memvalidasi field wajib dan memfokuskan kesalahan pertama', async () => {
     const user = userEvent.setup();
-    renderApp();
+    await renderApp();
     await user.click(screen.getByRole('button', { name: 'Masuk ke Dashboard' }));
     expect(await screen.findByText('Masukkan ID, NIM, atau email Anda.')).toBeVisible();
     expect(screen.getByText('Masukkan password Anda.')).toBeVisible();
@@ -47,7 +50,7 @@ describe('halaman login', () => {
 
   it('menolak identitas yang hanya berisi spasi', async () => {
     const user = userEvent.setup();
-    renderApp();
+    await renderApp();
     await user.type(screen.getByLabelText('ID / NIM / EMAIL'), '   ');
     await user.type(screen.getByLabelText('PASSWORD'), 'password');
     await user.click(screen.getByRole('button', { name: 'Masuk ke Dashboard' }));
@@ -57,7 +60,7 @@ describe('halaman login', () => {
 
   it('mengubah visibilitas password tanpa mengubah nilai atau mengirim form', async () => {
     const user = userEvent.setup();
-    renderApp();
+    await renderApp();
     const password = screen.getByLabelText('PASSWORD');
     const toggle = screen.getByRole('button', { name: 'Tampilkan password' });
     await user.type(password, ' password dengan spasi ');
@@ -77,21 +80,21 @@ describe('halaman login', () => {
     'menolak identitas yang tidak terdaftar: %s',
     async (identifier) => {
       const user = userEvent.setup();
-      renderApp();
+      await renderApp();
       await user.type(screen.getByLabelText('ID / NIM / EMAIL'), identifier);
       await user.type(screen.getByLabelText('PASSWORD'), ' password ');
       await user.keyboard('{Enter}');
-      expect(await screen.findByText('Email atau password salah.')).toBeVisible();
+      expect(await screen.findByText('ID/email atau password salah.')).toBeVisible();
       expect(window.location.pathname).toBe('/');
       expect(screen.getByLabelText('PASSWORD')).toHaveValue(' password ');
       await user.type(screen.getByLabelText('ID / NIM / EMAIL'), '2');
       expect(screen.getByRole('status')).toBeEmptyDOMElement();
-      expect(screen.queryByText('Email atau password salah.')).not.toBeInTheDocument();
+      expect(screen.queryByText('ID/email atau password salah.')).not.toBeInTheDocument();
     },
   );
 });
 
-describe('akses dashboard demo', () => {
+describe('akses dashboard melalui API', () => {
   it.each([
     ['admin', 'admin@gmail.com', 'admin123'],
     ['pengaju', 'pengaju@gmail.com', 'pengaju123'],
@@ -99,7 +102,7 @@ describe('akses dashboard demo', () => {
     'membuka dashboard untuk %s',
     async (role, email, password) => {
       const user = userEvent.setup();
-      renderApp();
+      await renderApp();
       await user.type(screen.getByLabelText('ID / NIM / EMAIL'), email);
       await user.type(screen.getByLabelText('PASSWORD'), password);
       await user.click(screen.getByRole('button', { name: 'Masuk ke Dashboard' }));
@@ -120,16 +123,16 @@ describe('akses dashboard demo', () => {
     },
     15000,
   );
-  it('mengarahkan tamu dari dashboard ke login', () => {
+  it('mengarahkan tamu dari dashboard ke login', async () => {
     window.history.replaceState({}, '', '/dashboard');
-    renderApp();
+    await renderApp();
     expect(screen.getByLabelText('ID / NIM / EMAIL')).toBeVisible();
     expect(window.location.pathname).toBe('/');
   });
-  it('menolak akses langsung Pengaju ke manajemen pengguna', () => {
-    loginDemo('pengaju@gmail.com', 'pengaju123');
+  it('menolak akses langsung Pengaju ke manajemen pengguna', async () => {
+    await signInTestUser('pengaju');
     window.history.replaceState({}, '', '/users');
-    renderApp();
+    await renderApp();
     expect(screen.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible();
     expect(screen.queryByText('hasan@example.test')).not.toBeInTheDocument();
   });
@@ -139,7 +142,7 @@ describe('rute workspace', () => {
   it('mempertahankan halaman tentang dan dapat kembali ke login', async () => {
     window.history.replaceState({}, '', '/tentang');
     const user = userEvent.setup();
-    renderApp();
+    await renderApp();
     expect(screen.getByRole('heading', { name: 'Tentang STAS-RG' })).toBeVisible();
     await user.click(screen.getByRole('link', { name: 'Kembali ke beranda' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Selamat datang kembali.');
@@ -149,7 +152,7 @@ describe('rute workspace', () => {
   it('memberikan jalur kembali dari route yang tidak dikenal', async () => {
     window.history.replaceState({}, '', '/tidak-ada');
     const user = userEvent.setup();
-    renderApp();
+    await renderApp();
     expect(screen.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
     await user.click(screen.getByRole('link', { name: 'Kembali ke beranda' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Selamat datang kembali.');

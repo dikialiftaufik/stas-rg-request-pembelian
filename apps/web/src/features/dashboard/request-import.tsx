@@ -24,11 +24,7 @@ import { fetchUsersApi } from '../users/api';
 import { Field, Pagination, StatusBadge } from './shared';
 import { RecordPage, RecordCard } from './record-page';
 import { useUnsavedChanges, useRecordNavigation } from './record-navigation';
-import {
-  parseImportFile,
-  parseCsvText,
-  toImportPayload,
-} from './request-import-parser';
+import { parseImportFile, parseCsvText, toImportPayload } from './request-import-parser';
 import type { ParsedImportRow, ParseImportResult } from './request-import-parser';
 import styles from './dashboard.module.css';
 
@@ -79,10 +75,7 @@ export function RequestImporter({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
-  const { guard, markSaved } = useUnsavedChanges(
-    Boolean(file || rawText || parseResult),
-    saving,
-  );
+  const { guard, markSaved } = useUnsavedChanges(Boolean(file || rawText || parseResult), saving);
 
   const selectedResearch = data.research.find((r) => r.id === researchId);
 
@@ -100,9 +93,7 @@ export function RequestImporter({
         .reduce((sum, r) => sum.plus(r.total), new Decimal(0))
     : new Decimal(0);
   const simulatedUsed = currentUsed.plus(additionalCommitted);
-  const isBudgetOver = selectedResearch
-    ? simulatedUsed.gt(selectedResearch.allocated)
-    : false;
+  const isBudgetOver = selectedResearch ? simulatedUsed.gt(selectedResearch.allocated) : false;
 
   async function handleFileSelected(nextFile: File | undefined) {
     setError('');
@@ -217,9 +208,7 @@ export function RequestImporter({
 
       onImported();
     } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'Gagal menyimpan data impor ke sistem.',
-      );
+      setError(cause instanceof Error ? cause.message : 'Gagal menyimpan data impor ke sistem.');
     } finally {
       setSaving(false);
     }
@@ -276,7 +265,8 @@ export function RequestImporter({
                   Alokasi Riset: {selectedResearch.name}
                 </p>
                 <p className="text-[var(--ui-muted)]">
-                  Pengaju: {autoOwner ? `${autoOwner.name} (${autoOwner.identifier})` : 'Belum ada Pengaju'}
+                  Pengaju:{' '}
+                  {autoOwner ? `${autoOwner.name} (${autoOwner.identifier})` : 'Belum ada Pengaju'}
                 </p>
                 <p className="text-[var(--ui-muted)]">
                   Alokasi: {formatMoney(selectedResearch.allocated)}
@@ -351,7 +341,11 @@ export function RequestImporter({
           </Field>
 
           <div className={styles.fullField}>
-            <Field id="import-source-name" label="Label Sumber (Opsional)" hint="Contoh: Pengadaan Panel PLTS Sept 2026">
+            <Field
+              id="import-source-name"
+              label="Label Sumber (Opsional)"
+              hint="Contoh: Pengadaan Panel PLTS Sept 2026"
+            >
               <input
                 id="import-source-name"
                 placeholder="Nama sumber data…"
@@ -377,7 +371,8 @@ export function RequestImporter({
         <div className="mt-6">
           {!researchId && (
             <p className="text-xs text-amber-700 bg-amber-50/80 border border-amber-200 rounded px-3 py-2 mb-4">
-              Silakan pilih <strong>Riset Tujuan</strong> terlebih dahulu sebelum mengunggah berkas atau menempelkan teks CSV.
+              Silakan pilih <strong>Riset Tujuan</strong> terlebih dahulu sebelum mengunggah berkas
+              atau menempelkan teks CSV.
             </p>
           )}
           <div className="flex gap-2 border-b border-[var(--ui-border)] pb-2 mb-4">
@@ -652,12 +647,7 @@ export function RequestImporter({
             <button
               type="button"
               className={styles.primaryButton}
-              disabled={
-                saving ||
-                reading ||
-                !researchId ||
-                parseResult.validRows.length === 0
-              }
+              disabled={saving || reading || !researchId || parseResult.validRows.length === 0}
               onClick={() => void handleExecuteImport()}
             >
               {saving

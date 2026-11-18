@@ -37,7 +37,7 @@ describe('replacement proposals', () => {
     proposeReplacement(row.id, row.revision, offer);
     await expect(
       changeRequestStatus({ id: row.id, expectedStatus: 'approved', nextStatus: 'ordered' }),
-    ).rejects.toThrow(/dijeda/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/dijeda/));
     expect(() => saveRequest({ ...row, url: offer.url }, row.id)).toThrow(/Tuntaskan/);
     owner();
     const current = visibleRequest(row.id);

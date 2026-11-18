@@ -124,13 +124,10 @@ describe('ekspor workbook & csv', () => {
 
   it('menolak ekspor dari Pengaju', async () => {
     loginDemo('pengaju@gmail.com', 'pengaju123');
-    let workbookError = '';
-    try {
-      await buildRequestWorkbook([], getSnapshot());
-    } catch (err) {
-      workbookError = err instanceof Error ? err.message : String(err);
-    }
-    expect(workbookError).toMatch(/Admin/);
+    await expect(buildRequestWorkbook([], getSnapshot())).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/Admin/),
+    );
     expect(() => buildRequestCsv([], getSnapshot())).toThrow(/Admin/);
   });
 });

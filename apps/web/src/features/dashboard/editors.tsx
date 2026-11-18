@@ -477,13 +477,7 @@ export function RequestEditor({
             )}
             <FormActions
               onClose={onClose}
-              label={
-                isSubmitting
-                  ? 'Menyimpan…'
-                  : request
-                    ? 'Simpan Perubahan'
-                    : 'Ajukan Request'
-              }
+              label={isSubmitting ? 'Menyimpan…' : request ? 'Simpan Perubahan' : 'Ajukan Request'}
               disabled={isSubmitting || (!request && (!assigned || user?.researchIds.length !== 1))}
             />
           </FieldGroup>
@@ -565,7 +559,10 @@ export function UserEditor({
       section="Manajemen Pengguna"
       aside={
         <RecordCard title="Akses akun">
-          <p>Admin mengelola seluruh data; Pengaju hanya mengakses request dan RAB riset yang diwakili.</p>
+          <p>
+            Admin mengelola seluruh data; Pengaju hanya mengakses request dan RAB riset yang
+            diwakili.
+          </p>
           <p className={styles.hint}>
             Password disimpan dalam bentuk hash. Kosongkan password saat edit bila tidak ingin
             menggantinya.
@@ -622,7 +619,11 @@ export function UserEditor({
               id="user-password"
               label={editing ? 'Password baru' : 'Password'}
               error={errors.password?.message}
-              hint={editing ? 'Kosongkan bila tidak diganti. Minimal 8 karakter.' : 'Minimal 8 karakter.'}
+              hint={
+                editing
+                  ? 'Kosongkan bila tidak diganti. Minimal 8 karakter.'
+                  : 'Minimal 8 karakter.'
+              }
             >
               <input
                 {...register('password')}

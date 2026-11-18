@@ -28,6 +28,7 @@ import { RequestEditor, ResearchEditor, UserEditor } from './editors';
 import { RequestStatusEditor } from './request-status-editor';
 import { InvoiceContent } from './invoice';
 import { ReplacementBranch } from './replacement';
+import { replacementNoticeTarget } from '../demo/replacement-review';
 import { SubmissionStatusCell } from './submission-status';
 import { RabDetails } from './rab-list';
 import { RabImporter } from './rab-import';
@@ -396,10 +397,7 @@ export function UserRecordPage({ mode = 'view' }: { mode?: 'view' | 'new' | 'edi
         <RecordCard title="Hak akses">
           <p>{record.role === 'admin' ? 'Admin' : 'Pengaju'}</p>
           <p>
-            <span
-              className={styles.accountStatus}
-              data-active={record.isActive ? 'true' : 'false'}
-            >
+            <span className={styles.accountStatus} data-active={record.isActive ? 'true' : 'false'}>
               {record.isActive ? 'Aktif' : 'Nonaktif'}
             </span>
           </p>
@@ -575,7 +573,7 @@ export function ProfilePage() {
             ['Nama', user.name],
             ['Email', user.email],
             ['Peran', user.role === 'admin' ? 'Admin' : 'Pengaju'],
-            ['Lingkungan', 'Mode demo · Data contoh'],
+            ['Sesi', 'Akun STAS-RG'],
           ].map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
@@ -645,10 +643,10 @@ export function NotificationsPage() {
                   </button>
                 )}
                 <Link
-                  to={link(`/requests/${item.requestId}`)}
+                  to={link(replacementNoticeTarget(item, data.requests, user).to)}
                   onClick={() => markRead([item.id])}
                 >
-                  Buka request
+                  {replacementNoticeTarget(item, data.requests, user).label}
                 </Link>
               </div>
             </article>

@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { ApiError, apiRequest } from '@/lib/api-client';
-import { clientEnvironment } from '@/lib/environment';
+import { apiBlob, apiRequest } from '@/lib/api-client';
 import { requestSchema, userSchema } from '../demo/model';
 import type {
   DemoRequest,
@@ -65,7 +64,9 @@ export async function fetchRequestByIdApi(id: string): Promise<DemoRequest> {
   return apiRequestSingleResponseSchema.parse(raw).data;
 }
 
-export async function createRequestApi(payload: CreatePurchaseRequestPayload): Promise<DemoRequest> {
+export async function createRequestApi(
+  payload: CreatePurchaseRequestPayload,
+): Promise<DemoRequest> {
   const raw = await apiRequest<unknown>('/requests', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -87,9 +88,7 @@ export async function updateRequestApi(
 export async function deleteRequestApi(id: string, expectedRevision?: number): Promise<void> {
   await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}`, {
     method: 'DELETE',
-    body: JSON.stringify(
-      expectedRevision !== undefined ? { expectedRevision } : {},
-    ),
+    body: JSON.stringify(expectedRevision !== undefined ? { expectedRevision } : {}),
   });
 }
 
@@ -99,9 +98,7 @@ export async function cancelRequestApi(
 ): Promise<DemoRequest> {
   const raw = await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
-    body: JSON.stringify(
-      expectedRevision !== undefined ? { expectedRevision } : {},
-    ),
+    body: JSON.stringify(expectedRevision !== undefined ? { expectedRevision } : {}),
   });
   return apiRequestSingleResponseSchema.parse(raw).data;
 }
@@ -114,19 +111,16 @@ export async function updateSubmissionStatusApi(
     nextStatus: SubmissionStatus;
   },
 ): Promise<DemoRequest> {
-  const raw = await apiRequest<unknown>(
-    `/requests/${encodeURIComponent(id)}/submission-status`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify({
-        expectedStatus: payload.expectedStatus,
-        nextStatus: payload.nextStatus,
-        ...(payload.expectedRevision !== undefined
-          ? { expectedRevision: payload.expectedRevision }
-          : {}),
-      }),
-    },
-  );
+  const raw = await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}/submission-status`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      expectedStatus: payload.expectedStatus,
+      nextStatus: payload.nextStatus,
+      ...(payload.expectedRevision !== undefined
+        ? { expectedRevision: payload.expectedRevision }
+        : {}),
+    }),
+  });
   return apiRequestSingleResponseSchema.parse(raw).data;
 }
 
@@ -180,51 +174,15 @@ export async function saveInvoiceApi(
     formData.append('file', payload.file);
   }
 
-  const base = clientEnvironment.apiBaseUrl.replace(/\/+$/, '');
-  let response: Response;
-  try {
-    response = await fetch(`${base}/requests/${encodeURIComponent(id)}/invoice`, {
-      method: 'PUT',
-      body: formData,
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    });
-  } catch {
-    throw new ApiError(0, 'Tidak dapat terhubung ke server API. Pastikan backend sedang berjalan.');
-  }
-
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message =
-      typeof body === 'object' &&
-      body !== null &&
-      'message' in body &&
-      typeof (body as { message?: unknown }).message === 'string'
-        ? (body as { message: string }).message
-        : `Permintaan gagal (${String(response.status)}).`;
-    throw new ApiError(response.status, message);
-  }
-
-  return apiRequestSingleResponseSchema.parse(body).data;
+  const response = await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}/invoice`, {
+    method: 'PUT',
+    body: formData,
+  });
+  return apiRequestSingleResponseSchema.parse(response).data;
 }
 
 export async function downloadInvoiceFileApi(id: string): Promise<Blob> {
-  const base = clientEnvironment.apiBaseUrl.replace(/\/+$/, '');
-  let response: Response;
-  try {
-    response = await fetch(`${base}/requests/${encodeURIComponent(id)}/invoice/file`, {
-      method: 'GET',
-      credentials: 'include',
-    });
-  } catch {
-    throw new ApiError(0, 'Tidak dapat mengunduh file invoice dari server.');
-  }
-
-  if (!response.ok) {
-    throw new ApiError(response.status, 'File invoice tidak tersedia.');
-  }
-
-  return response.blob();
+  return apiBlob(`/requests/${encodeURIComponent(id)}/invoice/file`);
 }
 
 export async function proposeReplacementApi(

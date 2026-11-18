@@ -46,7 +46,7 @@ describe('parser RAB', () => {
       parseRabSource(
         new File(['Barang,Jumlah,Harga\n' + 'Sensor,1,100\n'.repeat(1001)], 'besar.csv'),
       ),
-    ).rejects.toThrow(/1.000/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/1.000/));
     expect(parseAmount(1250.5, 'id')).toBe('1250.5');
     expect(() => parseAmount('1.23.456', 'id')).toThrow(/Format/);
     expect(() => parseAmount('1,250.50', 'id')).toThrow(/Format/);

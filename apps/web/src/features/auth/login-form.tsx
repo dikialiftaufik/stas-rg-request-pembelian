@@ -14,7 +14,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import styles from './login.module.css';
-import type { DemoLoginValues } from './demo-auth-provider';
+import type { LoginValues } from './auth-provider';
 
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Masukkan ID, NIM, atau email Anda.'),
@@ -27,11 +27,12 @@ export function LoginForm() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { mutateAsync: login, isPending } = useLogin<DemoLoginValues>({
+  const { mutateAsync: login, isPending } = useLogin<LoginValues>({
     mutationOptions: {
+      gcTime: 0,
       onSuccess: ({ success }) => {
         if (success) {
-          void queryClient.invalidateQueries();
+          queryClient.removeQueries();
           void navigate('/dashboard', { replace: true });
         }
       },

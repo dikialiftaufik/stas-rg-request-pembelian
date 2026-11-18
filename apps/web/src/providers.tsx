@@ -5,7 +5,7 @@ import routerBindings from '@refinedev/react-router';
 import simpleRestProvider from '@refinedev/simple-rest';
 import { Toaster } from 'sonner';
 import { clientEnvironment } from './lib/environment';
-import { demoAuthProvider } from './features/auth/demo-auth-provider';
+import { authProvider } from './features/auth/auth-provider';
 
 const dataProvider = simpleRestProvider(clientEnvironment.apiBaseUrl);
 
@@ -25,7 +25,7 @@ export function AppProviders({ children }: PropsWithChildren) {
     <>
       <Refine
         dataProvider={dataProvider}
-        authProvider={demoAuthProvider}
+        authProvider={authProvider}
         routerProvider={routerBindings}
         options={{
           disableTelemetry: true,

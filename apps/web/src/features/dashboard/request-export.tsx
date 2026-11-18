@@ -3,11 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import Decimal from 'decimal.js';
-import {
-  ArrowDownTrayIcon,
-  DocumentTextIcon,
-  TableCellsIcon,
-} from '@heroicons/react/24/outline';
+import { DocumentTextIcon, TableCellsIcon } from '@heroicons/react/24/outline';
 import { ThemedSelect } from '@/components/ui/themed-select';
 import { FieldGroup } from '@/components/ui/field';
 import { useDemo } from '../demo/use-demo';
@@ -71,11 +67,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (requestsQuery.data) {
-      syncRequestsFromServer({
-        requests: requestsQuery.data.data,
-        participants: requestsQuery.data.meta.participants,
-        notifications: requestsQuery.data.meta.notifications,
-      });
+      syncRequestsFromServer(requestsQuery.data);
     }
   }, [requestsQuery.data]);
 
@@ -115,20 +107,12 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
 
   const completedCount = exportableRows.filter((r) => r.status === 'completed').length;
   const pendingCount = exportableRows.length - completedCount;
-  const totalAmount = exportableRows.reduce(
-    (sum, r) => sum.plus(requestTotal(r)),
-    new Decimal(0),
-  );
-  const currentUsed = selectedResearch
-    ? researchUsed(data, selectedResearch.id)
-    : new Decimal(0);
+  const totalAmount = exportableRows.reduce((sum, r) => sum.plus(requestTotal(r)), new Decimal(0));
+  const currentUsed = selectedResearch ? researchUsed(data, selectedResearch.id) : new Decimal(0);
 
   const maxPage = Math.max(1, Math.ceil(exportableRows.length / pageSize));
   const safePage = Math.min(page, maxPage);
-  const displayRows = exportableRows.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize,
-  );
+  const displayRows = exportableRows.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   function buildSlugPrefix(): string {
     if (selectedResearch) {
@@ -172,7 +156,9 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
               : isAllResearch
                 ? 'Sesuai masing-masing Jenis Riset'
                 : 'Belum ada Pengaju ditugaskan',
-            filters: statusFilter ? `Status: ${statusLabels[statusFilter as keyof typeof statusLabels]}` : 'Semua status',
+            filters: statusFilter
+              ? `Status: ${statusLabels[statusFilter as keyof typeof statusLabels]}`
+              : 'Semua status',
           },
           prefix,
         );
@@ -190,22 +176,23 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <RecordPage
-      title="Ekspor Data Pengadaan Barang"
-      subtitle="Unduh daftar pengajuan dan realisasi pembelian barang berdasarkan Jenis Riset beserta Pengaju dalam format Excel (.xlsx) atau CSV (.csv) yang siap diimpor kembali."
-      backTo={back}
-      backLabel="Kembali ke Pembelian Barang"
-    >
+    <RecordPage title="Ekspor Data Pengadaan Barang" back={back}>
+      <p className={styles.dialogDescription}>
+        Unduh daftar pengajuan dan realisasi pembelian barang berdasarkan Jenis Riset beserta
+        Pengaju dalam format Excel (.xlsx) atau CSV (.csv) yang siap diimpor kembali.
+      </p>
       <RecordCard
         title="1. Pilih Jenis Riset & Format Ekspor"
-        subtitle="Pilih Jenis Riset untuk menampilkan Pengaju secara otomatis dan menyaring data barang yang akan diekspor."
+        description="Pilih Jenis Riset untuk menampilkan Pengaju secara otomatis dan menyaring data barang yang akan diekspor."
       >
         <FieldGroup className={styles.formGrid}>
           <Field
+            id="export-research"
             label="Jenis Riset Target"
             hint="Pilih riset spesifik atau ekspor seluruh jenis riset sekaligus."
           >
             <ThemedSelect
+              id="export-research"
               label="Jenis Riset Target"
               value={researchId}
               onValueChange={(v) => {
@@ -225,10 +212,12 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
           </Field>
 
           <Field
+            id="export-owner"
             label="Pengaju (Otomatis)"
             hint="Dihasilkan otomatis berdasarkan perwakilan pada Jenis Riset yang dipilih."
           >
             <input
+              id="export-owner"
               type="text"
               readOnly
               aria-label="Pengaju (Otomatis)"
@@ -246,10 +235,12 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
           </Field>
 
           <Field
+            id="export-status"
             label="Filter Status Pengadaan (Opsional)"
             hint="Saring berdasarkan status pengajuan barang."
           >
             <ThemedSelect
+              id="export-status"
               label="Filter Status Pengadaan"
               value={statusFilter}
               onValueChange={(v) => {
@@ -268,10 +259,12 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
           </Field>
 
           <Field
+            id="export-format"
             label="Format Berkas Ekspor"
             hint="Kedua format (.xlsx maupun .csv) mendukung impor ulang langsung di menu Impor Data."
           >
             <ThemedSelect
+              id="export-format"
               label="Format Berkas Ekspor"
               value={exportFormat}
               onValueChange={(v) => setExportFormat(v === 'csv' ? 'csv' : 'xlsx')}
@@ -326,7 +319,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
       {researchId && (
         <RecordCard
           title="2. Ringkasan & Pratinjau Data yang Akan Diekspor"
-          subtitle={`Menampilkan ${exportableRows.length} barang yang siap diekspor beserta nama Pengaju dan Jenis Riset.`}
+          description={`Menampilkan ${exportableRows.length} barang yang siap diekspor beserta nama Pengaju dan Jenis Riset.`}
         >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-6">
             <div className="rounded-lg border border-slate-200 bg-white p-3">
@@ -343,9 +336,7 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
             </div>
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
               <span className="text-xs text-amber-700 block">Menunggu / Dalam Proses</span>
-              <strong className="text-lg font-bold text-amber-800">
-                {pendingCount} barang
-              </strong>
+              <strong className="text-lg font-bold text-amber-800">{pendingCount} barang</strong>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <span className="text-xs text-slate-500 block">Total Nilai Barang</span>

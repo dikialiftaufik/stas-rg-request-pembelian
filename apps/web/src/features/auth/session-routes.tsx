@@ -1,51 +1,53 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Link, Navigate, Outlet } from 'react-router';
 import { useDemo } from '../demo/use-demo';
-import { ensureAuthBootstrapped, isAuthBootstrapped } from './demo-auth-provider';
+import { authSession } from './auth-provider';
 import { LoginPage } from './login-page';
 import styles from '../dashboard/dashboard.module.css';
 
-function useSessionReady(): boolean {
-  const [ready, setReady] = useState(() => isAuthBootstrapped());
-
+function useSession() {
+  const session = useSyncExternalStore(authSession.subscribe, authSession.getSnapshot);
   useEffect(() => {
-    if (ready) return;
-    let active = true;
-    void ensureAuthBootstrapped().finally(() => {
-      if (active) setReady(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [ready]);
+    void authSession.ensure();
+  }, [session.status]);
+  return session;
+}
 
-  return ready;
+function SessionProblem({ message }: { message: string | null }) {
+  return (
+    <section className="p-6">
+      <p role="alert">{message ?? 'Sesi belum dapat diperiksa.'}</p>
+      <button className={styles.primaryButton} onClick={() => void authSession.ensure(true)}>
+        Coba lagi
+      </button>
+    </section>
+  );
 }
 
 export function LoginRoute() {
-  const ready = useSessionReady();
-  const { user } = useDemo();
-  if (!ready) {
+  const session = useSession();
+  if (session.status === 'idle' || session.status === 'loading') {
     return (
       <p className="p-6 text-sm" role="status" aria-live="polite">
         Memeriksa sesi aktif…
       </p>
     );
   }
-  return user ? <Navigate to="/dashboard" replace /> : <LoginPage />;
+  if (session.status === 'error') return <SessionProblem message={session.error} />;
+  return session.status === 'authenticated' ? <Navigate to="/dashboard" replace /> : <LoginPage />;
 }
 
 export function SessionGate() {
-  const ready = useSessionReady();
-  const { user } = useDemo();
-  if (!ready) {
+  const session = useSession();
+  if (session.status === 'idle' || session.status === 'loading') {
     return (
       <p className="p-6 text-sm" role="status" aria-live="polite">
         Memeriksa sesi aktif…
       </p>
     );
   }
-  return user ? <Outlet /> : <Navigate to="/" replace />;
+  if (session.status === 'error') return <SessionProblem message={session.error} />;
+  return session.status === 'authenticated' ? <Outlet /> : <Navigate to="/" replace />;
 }
 
 export function AdminGate() {

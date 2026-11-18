@@ -3,10 +3,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
 import { AppProviders } from '@/test/app-providers';
 import { useDemoLogout } from './use-demo-logout';
-import { currentUser, getSnapshot, loginDemo } from '../demo/store';
+import { currentUser, getSnapshot } from '../demo/store';
+import { signInTestUser } from '@/test/auth';
 
-it('logout menghapus cache pengguna dan mempertahankan dataset demo', async () => {
-  loginDemo('admin@gmail.com', 'admin123');
+it('logout menghapus sesi serta cache data akun dan request', async () => {
+  await signInTestUser();
   const { result } = renderHook(() => ({ client: useQueryClient(), logout: useDemoLogout() }), {
     wrapper: AppProviders,
   });
@@ -17,5 +18,6 @@ it('logout menghapus cache pengguna dan mempertahankan dataset demo', async () =
   expect(currentUser()).toBeNull();
   expect(result.current.client.getQueryData(['private-user-data'])).toBeUndefined();
   expect(result.current.client.getMutationCache().getAll()).toHaveLength(0);
-  expect(getSnapshot().requests).toHaveLength(24);
+  expect(getSnapshot().requests).toHaveLength(0);
+  expect(getSnapshot().notifications).toHaveLength(0);
 });

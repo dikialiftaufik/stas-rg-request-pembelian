@@ -63,7 +63,7 @@ for (const viewport of [
     await page.getByLabel('File invoice', { exact: true }).setInputFiles({
       name: 'invoice.png',
       mimeType: 'image/png',
-      buffer: await readFile('../../assets/img/logo-stas-rg.png'),
+      buffer: await readFile('src/assets/brand/logo-primary.png'),
     });
     await page.getByRole('button', { name: 'Simpan invoice' }).click();
     await expect(page.getByRole('img', { name: 'Pratinjau invoice.png' })).toBeVisible();

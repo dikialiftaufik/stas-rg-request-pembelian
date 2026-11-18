@@ -4,6 +4,8 @@ import { inDateRange, readDateRange } from './date-range';
 import { PartyHeader } from './party-header';
 import { InvoiceCell } from './invoice';
 import { SubmissionStatusCell } from './submission-status';
+import { Badge } from '@/components/ui/badge';
+import { pendingReplacement } from '../demo/replacement-review';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
@@ -17,11 +19,7 @@ import {
   PlusIcon,
 } from '@heroicons/react/24/outline';
 import { useDemo } from '../demo/use-demo';
-import {
-  scopedRequests,
-  removeRequestFromStore,
-  syncSingleRequestFromServer,
-} from '../demo/store';
+import { scopedRequests, removeRequestFromStore, syncSingleRequestFromServer } from '../demo/store';
 import { cancelRequestApi, deleteRequestApi } from '../requests/api';
 import { requestTotal, formatMoney, formatDate, statusLabels, statusSchema } from '../demo/model';
 import { allowedNextStatuses } from '../demo/request-workflow';
@@ -75,6 +73,10 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
       const researchName = data.research.find((item) => item.id === request.researchId)?.name ?? '';
       return (
         inDateRange(request.createdAt, range) &&
+        (recent ||
+          user.role !== 'pengaju' ||
+          params.get('replacement') !== 'pending' ||
+          !!pendingReplacement(request, user)) &&
         (!status || request.status === status) &&
         (!research || request.researchId === research) &&
         `${request.item} ${owner} ${researchName}`
@@ -196,6 +198,19 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                 setParams(next, { replace: true });
               }}
             />
+            {user.role === 'pengaju' && (
+              <div className={styles.selectWrap}>
+                <ThemedSelect
+                  label="Penawaran pengganti"
+                  value={params.get('replacement') === 'pending' ? 'pending' : ''}
+                  onValueChange={(value) => update('replacement', value)}
+                  options={[
+                    { value: '', label: 'Semua penawaran' },
+                    { value: 'pending', label: 'Menunggu tanggapan saya' },
+                  ]}
+                />
+              </div>
+            )}
             {user.role === 'admin' ? (
               <>
                 <Link
@@ -319,6 +334,11 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   <td className={styles.money}>{formatMoney(requestTotal(request))}</td>
                   <td>
                     <StatusBadge status={request.status} />
+                    {pendingReplacement(request, user) && (
+                      <div className={styles.reviewMarker}>
+                        <Badge variant="secondary">Perlu tanggapan Anda</Badge>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <SubmissionStatusCell request={request} />
@@ -333,6 +353,16 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   </td>
                   <td>
                     <div className={styles.rowActions}>
+                      {pendingReplacement(request, user) && (
+                        <Link
+                          className={styles.secondaryButton}
+                          aria-label={`Tinjau penawaran ${request.item}`}
+                          to={link(`/requests/${request.id}/replacement`)}
+                          onClick={rememberScroll}
+                        >
+                          Tinjau penawaran
+                        </Link>
+                      )}
                       <Link
                         className={styles.iconButton}
                         aria-label={`Lihat ${request.item}`}

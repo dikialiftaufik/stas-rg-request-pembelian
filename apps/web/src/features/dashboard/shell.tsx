@@ -14,7 +14,7 @@ import {
   UserIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
-import logoUrl from '../../../../../assets/img/logo-stas-rg.png';
+import logoUrl from '../../assets/brand/logo-secondary.png';
 import { syncRequestsFromServer, syncResearchTypesFromServer } from '../demo/store';
 import { useDemo } from '../demo/use-demo';
 import { fetchRequestsApi } from '../requests/api';
@@ -47,8 +47,7 @@ function SidebarContent({
   return (
     <>
       <div className={styles.sidebarBrand}>
-        <img src={logoUrl} width={40} height={48} alt="STAS Research Group" />
-        <span className={styles.navText}>STAS-RG</span>
+        <img src={logoUrl} width={144} height={48} alt="STAS Research Group" />
         {onCollapse && (
           <button
             className={styles.iconButton}
@@ -190,7 +189,7 @@ export function DashboardShell() {
         >
           <Bars3Icon aria-hidden="true" />
         </button>
-        <span className={styles.demoBadge}>Mode demo · Data contoh</span>
+        <span className={styles.demoBadge}>STAS-RG</span>
         <Link
           className={`${styles.iconButton} ${styles.notificationButton}`}
           aria-label={`Notifikasi, ${unread} belum dibaca`}

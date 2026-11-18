@@ -26,10 +26,16 @@ describe('penyimpanan lampiran per tab', () => {
     expect(await (await getAttachment(ref)).text()).toBe('invoice');
     expect(attachmentSessionId()).toBe(session);
     sessionStorage.setItem('stas-rg-files-session-v1', 'other-tab');
-    await expect(getAttachment(ref)).rejects.toThrow(/sesi tab lain/);
+    await expect(getAttachment(ref)).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/sesi tab lain/),
+    );
     sessionStorage.setItem('stas-rg-files-session-v1', session);
     await removeAttachment(ref);
-    await expect(getAttachment(ref)).rejects.toThrow(/mengunggah ulang/);
+    await expect(getAttachment(ref)).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/mengunggah ulang/),
+    );
   });
   it('penyimpanan yang tidak tersedia menghasilkan error yang dapat ditindaklanjuti', async () => {
     vi.stubGlobal('indexedDB', {
@@ -42,13 +48,20 @@ describe('penyimpanan lampiran per tab', () => {
     ).rejects.toThrow();
   });
   it('memblokir file kosong, terlalu besar dan format yang tidak sesuai', async () => {
-    await expect(validateFile(new File([], 'empty.pdf'), 'invoice')).rejects.toThrow(/10 MB/);
+    await expect(validateFile(new File([], 'empty.pdf'), 'invoice')).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/10 MB/),
+    );
     await expect(
       validateFile(new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.png'), 'invoice'),
-    ).rejects.toThrow(/10 MB/);
-    await expect(validateFile(new File(['text'], 'invoice.png'), 'invoice')).rejects.toThrow(
-      /valid/,
+    ).rejects.toHaveProperty('message', expect.stringMatching(/10 MB/));
+    await expect(validateFile(new File(['text'], 'invoice.png'), 'invoice')).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/valid/),
     );
-    await expect(validateFile(new File(['text'], 'source.exe'), 'rab')).rejects.toThrow(/CSV/);
+    await expect(validateFile(new File(['text'], 'source.exe'), 'rab')).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/CSV/),
+    );
   });
 });

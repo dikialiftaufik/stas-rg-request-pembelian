@@ -58,7 +58,7 @@ test('Admin memproses semua tahapan, toast, riwayat dan notifikasi tersimpan', a
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Keluar', exact: true }).click();
   await signIn(page, 'pengaju');
-  await page.getByRole('link', { name: 'Notifikasi, 7 belum dibaca' }).click();
+  await page.getByRole('link', { name: 'Notifikasi, 8 belum dibaca' }).click();
   await expect(page.getByRole('main')).toContainText('Oscilloscope Digital: Selesai.');
   await page.keyboard.press('Escape');
   await page.goto('/requests?detail=request-1');

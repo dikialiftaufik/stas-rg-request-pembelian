@@ -70,10 +70,7 @@ NO;TANGGAL;REQUEST;;;;;;PEMBELIAN (DONE);;;;;
     expect(item4.completed).toBe(false);
 
     // Total amount
-    const expectedTotal = new Decimal(1336200)
-      .plus(2795941)
-      .plus(25000)
-      .plus(1355000);
+    const expectedTotal = new Decimal(1336200).plus(2795941).plus(25000).plus(1355000);
     expect(result.totalAmount.equals(expectedTotal)).toBe(true);
 
     // Convert to import payload

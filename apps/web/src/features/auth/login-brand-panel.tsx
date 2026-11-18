@@ -1,4 +1,4 @@
-import logoUrl from '../../../../../assets/img/logo-stas-rg.png';
+import logoUrl from '../../assets/brand/logo-submark.png';
 import styles from './login.module.css';
 
 export function LoginBrandPanel() {
@@ -15,7 +15,7 @@ export function LoginBrandPanel() {
       </div>
       <div className={styles.brandSignature}>
         <span className={styles.monogram} aria-hidden="true">
-          <img src={logoUrl} alt="" width={32} height={38} />
+          <img src={logoUrl} alt="" width={32} height={32} />
         </span>
         <div>
           <p className={styles.groupName}>STAS Research Group</p>

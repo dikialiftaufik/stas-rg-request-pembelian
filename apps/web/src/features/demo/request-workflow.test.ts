@@ -69,10 +69,10 @@ describe('alur status pembelian', () => {
         expectedStatus: 'pending_review',
         nextStatus: 'delivered',
       }),
-    ).rejects.toThrow(/tidak diizinkan/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/tidak diizinkan/));
     await expect(
       changeRequestStatus({ id: 'request-1', expectedStatus: 'approved', nextStatus: 'ordered' }),
-    ).rejects.toThrow(/sudah berubah/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/sudah berubah/));
     expect(JSON.stringify(getSnapshot())).toBe(before);
   });
   it('penolakan wajib memiliki alasan dan menjadi status akhir', async () => {
@@ -85,7 +85,7 @@ describe('alur status pembelian', () => {
         nextStatus: 'rejected',
         reason: '   ',
       }),
-    ).rejects.toThrow(/alasan/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/alasan/));
     expect(JSON.stringify(getSnapshot())).toBe(before);
     await changeRequestStatus({
       id: 'request-1',
@@ -107,7 +107,7 @@ describe('alur status pembelian', () => {
           expectedStatus: 'pending_review',
           nextStatus: 'approved',
         }),
-      ).rejects.toThrow(/akses/);
+      ).rejects.toHaveProperty('message', expect.stringMatching(/akses/));
       expect(JSON.stringify(getSnapshot())).toBe(before);
     }
   });
@@ -126,7 +126,7 @@ describe('alur status pembelian', () => {
         expectedStatus: 'pending_review',
         nextStatus: 'approved',
       }),
-    ).rejects.toThrow(/Alokasi/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/Alokasi/));
     expect(JSON.stringify(getSnapshot())).toBe(before);
   });
 });

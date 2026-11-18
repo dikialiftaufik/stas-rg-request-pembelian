@@ -1,10 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { setupServer } from 'msw/node';
-import { handlers } from './handlers';
-
-const server = setupServer(...handlers);
-beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterAll(() => server.close());
+import { describe, expect, it } from 'vitest';
 
 describe('API tiruan untuk pengembangan', () => {
   it('memberi label mock dengan jelas dan tidak mengklaim backend tersambung', async () => {

@@ -39,11 +39,7 @@ import { validateFile } from './file-validation';
 import { upgradeDemo } from './upgrade-demo';
 import { demoRabCsv } from './demo-rab';
 import { downloadInvoiceFileApi } from '../requests/api';
-import type {
-  ApiNotification,
-  ImportRequestsPayload,
-  ImportRequestsResult,
-} from '../requests/api';
+import type { ApiNotification, ImportRequestsPayload, ImportRequestsResult } from '../requests/api';
 
 const LEGACY_DEMO_STORAGE_KEY = 'stas-rg-demo-v1';
 export const DEMO_STORAGE_KEY = 'stas-rg-live-v1';
@@ -151,6 +147,49 @@ export function clearAuthenticatedUserSession() {
     true,
   );
 }
+export function replaceAuthenticatedWorkspace(
+  payload: {
+    user: DemoUser;
+    research: ReadonlyArray<DemoResearch>;
+    users: ReadonlyArray<DemoUser>;
+    participants: ReadonlyArray<DemoUser>;
+    requests: ReadonlyArray<DemoRequest>;
+    notifications: ReadonlyArray<ApiNotification>;
+  },
+  newLogin: boolean,
+) {
+  const previous = getSnapshot();
+  const researchIds = new Set(payload.research.map((research) => research.id));
+  const rabDocuments = previous.rabDocuments.filter((doc) => researchIds.has(doc.researchId));
+  const authors = new Set(rabDocuments.map((doc) => doc.createdBy));
+  const users = new Map(
+    [
+      ...previous.users.filter((user) => authors.has(user.id)),
+      ...payload.users,
+      ...payload.participants,
+      payload.user,
+    ].map((user) => [user.id, toStoreUser(user)]),
+  );
+  const next = {
+    ...previous,
+    accountId: payload.user.id,
+    adminNoticeSeen:
+      !newLogin && previous.accountId === payload.user.id ? previous.adminNoticeSeen : false,
+    users: [...users.values()],
+    research: [...payload.research],
+    rabDocuments,
+    requests: payload.requests.map((request) =>
+      normalizeServerRequest(request, { ...previous, rabDocuments }),
+    ),
+    notifications: payload.notifications.map((notice) => ({
+      ...notice,
+      kind: 'request' as const,
+      proposalId: null,
+    })),
+  };
+  // Commit the complete validated workspace together; never mix accounts or partial API results.
+  publish(snapshotSchema.parse(next), false, true);
+}
 export function syncResearchTypesFromServer(items: ReadonlyArray<DemoResearch>) {
   const data = getSnapshot();
   publish({
@@ -191,7 +230,9 @@ export function syncUsersFromServer(items: ReadonlyArray<DemoUser>) {
   const data = getSnapshot();
   const serverIds = new Set(items.map((item) => item.id));
   const referencedIds = new Set(data.requests.map((request) => request.ownerId));
-  const retained = data.users.filter((user) => !serverIds.has(user.id) && referencedIds.has(user.id));
+  const retained = data.users.filter(
+    (user) => !serverIds.has(user.id) && referencedIds.has(user.id),
+  );
   publish({ ...data, users: [...items.map(toStoreUser), ...retained] });
 }
 export function syncSingleUserFromServer(item: DemoUser) {
@@ -242,7 +283,11 @@ export function syncRequestsFromServer(payload: {
       ...data,
       users: mergedUsers,
       requests: payload.requests.map((item) => normalizeServerRequest(item, data)),
-      notifications: [...payload.notifications],
+      notifications: payload.notifications.map((notice) => ({
+        ...notice,
+        kind: 'request' as const,
+        proposalId: null,
+      })),
     },
     false,
     true,
@@ -318,6 +363,7 @@ function notification(
   recipientId: string | null | undefined,
   requestId: string,
   message: string,
+  proposalId: string | null = null,
 ) {
   if (!recipientId) return data;
   return {
@@ -327,6 +373,8 @@ function notification(
         id: crypto.randomUUID(),
         recipientId,
         requestId,
+        kind: proposalId ? ('replacement' as const) : ('request' as const),
+        proposalId,
         message,
         read: false,
         createdAt: new Date().toISOString(),
@@ -630,6 +678,7 @@ export function proposeReplacement(id: string, expectedRevision: number, input: 
       request.ownerId,
       id,
       `Penawaran pengganti ${request.item} perlu Anda tinjau.`,
+      proposal.id,
     ),
     true,
   );
@@ -978,9 +1027,12 @@ export function importRequestsToStore(payload: ImportRequestsPayload): ImportReq
   const representative = data.users.find(
     (user) => user.role === 'pengaju' && user.researchIds.includes(payload.researchId),
   );
-  const resolvedOwnerId = payload.ownerId !== undefined ? payload.ownerId : (representative?.id ?? null);
+  const resolvedOwnerId =
+    payload.ownerId !== undefined ? payload.ownerId : (representative?.id ?? null);
 
-  const sourceLabel = payload.sourceName ? `Diimpor dari ${payload.sourceName}.` : 'Diimpor dari data historis.';
+  const sourceLabel = payload.sourceName
+    ? `Diimpor dari ${payload.sourceName}.`
+    : 'Diimpor dari data historis.';
   let importTotal = new Decimal(0);
   let completedCount = 0;
 

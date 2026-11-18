@@ -30,8 +30,11 @@ describe('Office invoice validation', () => {
       expect(await validateFile(valid, 'invoice')).toContain('openxmlformats');
       await expect(
         validateFile(new File([valid], `invoice.${kind === 'xlsx' ? 'docx' : 'xlsx'}`), 'invoice'),
-      ).rejects.toThrow(/Office/);
-      await expect(validateFile(await document(kind, true), 'invoice')).rejects.toThrow(/Office/);
+      ).rejects.toHaveProperty('message', expect.stringMatching(/Office/));
+      await expect(validateFile(await document(kind, true), 'invoice')).rejects.toHaveProperty(
+        'message',
+        expect.stringMatching(/Office/),
+      );
     },
   );
   it('rejects damaged, empty and oversized documents', async () => {

@@ -105,7 +105,10 @@ describe('dokumen dan cakupan peran', () => {
     deleteRequest('request-1');
     const afterDelete = JSON.stringify(getSnapshot());
     release?.(file());
-    await expect(pending).rejects.toThrow(/tidak ditemukan|tidak dapat diakses/);
+    await expect(pending).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/tidak ditemukan|tidak dapat diakses/),
+    );
     expect(JSON.stringify(getSnapshot())).toBe(afterDelete);
   });
   it('membatasi RAB dan file pada riset yang diwakili', async () => {
@@ -150,7 +153,7 @@ describe('dokumen dan cakupan peran', () => {
         url: '',
         expectedUpdatedAt: original?.updatedAt ?? null,
       }),
-    ).rejects.toThrow(/Storage/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/Storage/));
     expect(visibleRequest('request-1').invoice).toEqual(original);
     reloadDemoState();
     expect((await loadInvoiceFile('request-1')).size).toBe(4);
@@ -167,7 +170,7 @@ describe('dokumen dan cakupan peran', () => {
         expectedStatus: 'delivered',
         nextStatus: 'completed',
       }),
-    ).rejects.toThrow(/File tidak tersedia/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/File tidak tersedia/));
     expect(visibleRequest('request-1').status).toBe('delivered');
     await saveInvoice({
       amount: '100000',
@@ -196,7 +199,7 @@ describe('dokumen dan cakupan peran', () => {
         url: 'https://example.test',
         expectedUpdatedAt: null,
       }),
-    ).rejects.toThrow(/disetujui/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/disetujui/));
     await expect(
       saveInvoice({
         amount: '100000',
@@ -233,8 +236,11 @@ describe('dokumen dan cakupan peran', () => {
         url: '',
         expectedUpdatedAt: null,
       }),
-    ).rejects.toThrow(/akses/);
-    await expect(importRab(rab())).rejects.toThrow(/akses/);
+    ).rejects.toHaveProperty('message', expect.stringMatching(/akses/));
+    await expect(importRab(rab())).rejects.toHaveProperty(
+      'message',
+      expect.stringMatching(/akses/),
+    );
   });
   it('versi baru mempertahankan sumber request, alokasi tidak berubah dan Pengaju hanya membaca risetnya', async () => {
     admin();

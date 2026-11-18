@@ -1,23 +1,7 @@
 import { z } from 'zod';
 import { apiRequest } from '@/lib/api-client';
-import { moneySchema, roleSchema } from '../demo/model';
-import type { DemoUser, ResearchInput } from '../demo/model';
-
-const apiAuthUserSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  identifier: z.string(),
-  email: z.email(),
-  role: roleSchema,
-  researchIds: z.array(z.string()).optional().default([]),
-  createdAt: z.iso.datetime(),
-});
-
-const apiAuthResponseSchema = z.object({
-  data: z.object({
-    user: apiAuthUserSchema,
-  }),
-});
+import { moneySchema } from '../demo/model';
+import type { ResearchInput } from '../demo/model';
 
 export const apiResearchTypeSchema = z.object({
   id: z.string(),
@@ -49,59 +33,6 @@ const apiResearchListResponseSchema = z.object({
 
 export type ApiResearchType = z.infer<typeof apiResearchTypeSchema>;
 export type ApiResearchListResponse = z.infer<typeof apiResearchListResponseSchema>;
-
-function toDemoUser(user: z.infer<typeof apiAuthUserSchema>): DemoUser {
-  return {
-    ...user,
-    researchIds: [...user.researchIds],
-  };
-}
-
-export async function loginUserApi(identifier: string, password: string): Promise<DemoUser> {
-  const raw = await apiRequest<unknown>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ identifier, password }),
-  });
-  const parsed = apiAuthResponseSchema.parse(raw);
-  return toDemoUser(parsed.data.user);
-}
-
-export async function fetchCurrentSessionApi(): Promise<DemoUser> {
-  const raw = await apiRequest<unknown>('/auth/me', {
-    method: 'GET',
-  });
-  const parsed = apiAuthResponseSchema.parse(raw);
-  return toDemoUser(parsed.data.user);
-}
-
-export async function logoutUserApi(): Promise<void> {
-  await apiRequest<unknown>('/auth/logout', {
-    method: 'POST',
-  });
-}
-
-export async function loginAdminApi(email: string, password: string): Promise<DemoUser> {
-  const raw = await apiRequest<unknown>('/auth/admin/login', {
-    method: 'POST',
-    body: JSON.stringify({ email, password }),
-  });
-  const parsed = apiAuthResponseSchema.parse(raw);
-  return toDemoUser(parsed.data.user);
-}
-
-export async function fetchAdminSessionApi(): Promise<DemoUser> {
-  const raw = await apiRequest<unknown>('/auth/admin/me', {
-    method: 'GET',
-  });
-  const parsed = apiAuthResponseSchema.parse(raw);
-  return toDemoUser(parsed.data.user);
-}
-
-export async function logoutAdminApi(): Promise<void> {
-  await apiRequest<unknown>('/auth/admin/logout', {
-    method: 'POST',
-  });
-}
 
 export async function fetchResearchTypesApi(query?: string): Promise<ApiResearchListResponse> {
   const trimmed = query?.trim() ?? '';

@@ -207,6 +207,8 @@ const notificationSchema = z.object({
   id: z.string(),
   recipientId: z.string(),
   requestId: z.string(),
+  kind: z.enum(['request', 'replacement']).default('request'),
+  proposalId: z.string().nullable().default(null),
   message: z.string(),
   read: z.boolean(),
   createdAt: z.iso.datetime(),

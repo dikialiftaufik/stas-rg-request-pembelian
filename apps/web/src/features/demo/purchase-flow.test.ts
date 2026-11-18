@@ -105,7 +105,7 @@ describe('representative purchase flow and demo catalogue', () => {
     expect(result).toMatchObject({
       accountId: 'demo-pengaju',
       adminNoticeSeen: true,
-      demoRevision: 1,
+      demoRevision: 2,
     });
     expect(result.requests[0]?.notes).toBe('User change');
     expect(result.requests[1]?.url).toBe('https://example.test/user-change');

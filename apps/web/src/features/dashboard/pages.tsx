@@ -27,6 +27,7 @@ import { deleteUserApi, fetchUsersApi } from '../users/api';
 import { formatMoney, formatDate, researchUsed } from '../demo/model';
 import { ConfirmDialog, PageHeading, Pagination } from './shared';
 import { RequestList } from './request-list';
+import { ReplacementQueue } from './replacement-queue';
 import { AdminDashboardNotice } from './admin-dashboard-notice';
 import { ActionMenu } from './action-menu';
 import { SortHeader } from './sort-header';
@@ -98,6 +99,7 @@ export function DashboardPage() {
           </article>
         ))}
       </section>
+      {user.role === 'pengaju' && <ReplacementQueue />}
       {user.role === 'admin' && (
         <Suspense
           fallback={

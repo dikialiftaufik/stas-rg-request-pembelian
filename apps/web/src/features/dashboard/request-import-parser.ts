@@ -27,12 +27,20 @@ export interface ParseImportResult {
   totalAmount: Decimal;
 }
 
+function cellText(value: unknown): string {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? '' : value.toISOString();
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value).trim();
+  }
+  return '';
+}
+
 export function cleanMoneyString(val: unknown): string {
   if (val === null || val === undefined) return '0';
   if (typeof val === 'number') {
     return Number.isFinite(val) ? new Decimal(val).toFixed(2) : '0';
   }
-  let s = String(val).trim();
+  let s = cellText(val);
   // Hilangkan awalan Rp / Rp.
   s = s.replace(/^Rp\.?\s*/i, '').trim();
   if (!s) return '0';
@@ -46,7 +54,6 @@ export function cleanMoneyString(val: unknown): string {
       s = s.replaceAll('.', '');
     } else if (parts.length === 2 && parts[1]?.length !== 3) {
       // e.g. 1000.50 (standar titik desimal)
-      s = s;
     } else {
       s = s.replaceAll('.', '');
     }
@@ -81,11 +88,11 @@ export function parseDateString(val: unknown): string | null {
     const d = String(val.getUTCDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }
-  const s = String(val).trim();
+  const s = cellText(val);
   if (!s) return null;
 
   // DD/MM/YYYY atau DD-MM-YYYY
-  const dm = s.match(/^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$/);
+  const dm = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (dm && dm[1] && dm[2] && dm[3]) {
     const d = dm[1].padStart(2, '0');
     const m = dm[2].padStart(2, '0');
@@ -118,7 +125,7 @@ export function parseRawTableRows(rawRows: unknown[][]): ParseImportResult {
 
   rawRows.forEach((row, rowIndex) => {
     const rowNum = rowIndex + 1;
-    const cells = row.map((c) => (c === null || c === undefined ? '' : String(c).trim()));
+    const cells = row.map(cellText);
     const fullText = cells.join(' ').toLowerCase();
 
     // Lewati baris kosong sepenuhnya
@@ -235,7 +242,8 @@ export function parseRawTableRows(rawRows: unknown[][]): ParseImportResult {
       errorMsg = 'Harga satuan harus lebih dari 0.';
     }
 
-    const isCompleted = doneRaw === 'TRUE' || doneRaw === 'YA' || doneRaw === 'DONE' || doneRaw === '1';
+    const isCompleted =
+      doneRaw === 'TRUE' || doneRaw === 'YA' || doneRaw === 'DONE' || doneRaw === '1';
 
     let itemUrl = '';
     const extraNotes: string[] = [];
@@ -335,9 +343,9 @@ export async function parseImportFile(file: File): Promise<ParseImportResult> {
       row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
         let val: unknown = cell.value;
         if (val && typeof val === 'object' && 'text' in val) {
-          val = (val as { text: unknown }).text;
+          val = val.text;
         } else if (val && typeof val === 'object' && 'result' in val) {
-          val = (val as { result: unknown }).result;
+          val = val.result;
         }
         rowValues[colNumber - 1] = val;
       });
