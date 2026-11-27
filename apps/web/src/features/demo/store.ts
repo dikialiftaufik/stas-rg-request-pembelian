@@ -8,6 +8,7 @@ import {
   requestInputSchema,
   requestTotal,
   researchUsed,
+  rabItemRemainingQuantity,
   validateRequestDate,
   statusSchema,
   submissionStatusSchema,
@@ -454,6 +455,13 @@ export function saveRequest(
       throw new Error('Barang RAB tidak tersedia untuk riset ini. Pilih barang dari RAB aktif.');
     if (values.item !== selected.name || values.unit !== selected.unit)
       throw new Error('Nama dan satuan harus sesuai barang RAB yang dipilih. Pilih ulang barang.');
+    const remaining = rabItemRemainingQuantity(data, doc.id, selected, id);
+    if (values.quantity > remaining)
+      throw new Error(
+        remaining <= 0
+          ? `Kuota barang "${selected.name}" pada RAB sudah habis (0 ${selected.unit} tersisa). Gunakan pengajuan Manual (barang di luar RAB).`
+          : `Jumlah melebihi sisa kuota RAB (${remaining} ${selected.unit} tersisa dari ${selected.quantity} ${selected.unit}). Kurangi jumlah atau gunakan pengajuan Manual (barang di luar RAB).`,
+      );
   }
   const request = existing
     ? {
@@ -990,6 +998,14 @@ export async function saveInvoice(input: {
     throw cause;
   }
 }
+function formatAllocatedDecimal(value: Decimal): string {
+  return value
+    .toDecimalPlaces(2)
+    .toFixed(2)
+    .replace(/\.00$/, '')
+    .replace(/(\.\d)0$/, '$1');
+}
+
 export async function importRab(input: {
   researchId: string;
   name: string;
@@ -1000,7 +1016,36 @@ export async function importRab(input: {
   await validateFile(input.file, 'rab');
   const doc = await createRabApi(input);
   if (currentUser()?.id !== actor.id) throw new Error('Sesi berubah. Muat ulang data RAB.');
-  syncSingleRabFromServer(doc);
+  const data = getSnapshot();
+  const rabTotal = doc.items.reduce(
+    (sum, item) => sum.plus(requestTotal(item)),
+    new Decimal(0),
+  );
+  publish(
+    {
+      ...data,
+      research: data.research.map((entry) =>
+        entry.id === doc.researchId
+          ? {
+              ...entry,
+              allocated: formatAllocatedDecimal(new Decimal(entry.allocated).plus(rabTotal)),
+            }
+          : entry,
+      ),
+      rabDocuments: [
+        ...data.rabDocuments
+          .filter((existing) => existing.id !== doc.id && existing.id !== doc.legacyDocumentId)
+          .map((existing) =>
+            doc.active && existing.researchId === doc.researchId
+              ? { ...existing, active: false }
+              : existing,
+          ),
+        doc,
+      ],
+    },
+    false,
+    true,
+  );
   return doc.id;
 }
 

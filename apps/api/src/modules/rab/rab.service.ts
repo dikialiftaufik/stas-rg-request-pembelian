@@ -94,8 +94,12 @@ export class RabService {
     if (!file) throw new BadRequestException('File sumber RAB wajib diunggah.');
     const source = this.fileData(file, actor);
     return serializable(this.prisma, async (tx) => {
-      if (!(await tx.researchType.findUnique({ where: { id: dto.researchId } })))
-        throw new BadRequestException('Riset tidak ditemukan.');
+      const research = await tx.researchType.findUnique({ where: { id: dto.researchId } });
+      if (!research) throw new BadRequestException('Riset tidak ditemukan.');
+      const rabTotal = dto.items.reduce(
+        (sum, item) => sum.plus(new Prisma.Decimal(item.unitPrice).times(item.quantity)),
+        new Prisma.Decimal(0),
+      );
       const version = await tx.rabDocument.aggregate({
         where: { researchId: dto.researchId },
         _max: { version: true },
@@ -103,6 +107,10 @@ export class RabService {
       await tx.rabDocument.updateMany({
         where: { researchId: dto.researchId, active: true },
         data: { active: false },
+      });
+      await tx.researchType.update({
+        where: { id: dto.researchId },
+        data: { allocated: research.allocated.plus(rabTotal) },
       });
       const doc = await tx.rabDocument.create({
         data: {

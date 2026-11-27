@@ -28,6 +28,7 @@ import {
   requestInputSchema,
   researchInputSchema,
   formatMoney,
+  rabItemRemainingQuantity,
   requestDateLimits,
   validateRequestDate,
   moneySchema,
@@ -65,6 +66,7 @@ type RequestFormValues = RequestInput & {
   sourceMode: 'manual' | 'rab';
   documentId: string;
   itemId: string;
+  invoiceDate: string;
 };
 export function RequestEditor({
   request,
@@ -92,11 +94,19 @@ export function RequestEditor({
   const documents = user ? scopedRabs(data, user).filter((doc) => doc.active && doc.server) : [];
   const initialDoc = documents.find((doc) => doc.id === params.get('sourceRab'));
   const initialItem = initialDoc?.items.find((item) => item.id === params.get('sourceItem'));
+  const initialRemaining =
+    initialDoc && initialItem
+      ? rabItemRemainingQuantity(data, initialDoc.id, initialItem)
+      : undefined;
   const schema = requestInputSchema
     .extend({
       sourceMode: z.enum(['manual', 'rab']),
       documentId: z.string(),
       itemId: z.string(),
+      invoiceDate: z
+        .string()
+        .trim()
+        .refine((val) => !val || z.iso.date().safeParse(val).success, 'Tanggal invoice tidak valid.'),
     })
     .refine(
       (value) =>
@@ -107,7 +117,24 @@ export function RequestEditor({
       },
     )
     .superRefine((values, context) => {
-      if (request || values.sourceMode !== 'rab') return;
+      if (request) {
+        if (request.rabDocumentId && request.rabItemId && values.quantity > request.quantity) {
+          const doc = data.rabDocuments.find((entry) => entry.id === request.rabDocumentId);
+          const rabItem = doc?.items.find((entry) => entry.id === request.rabItemId);
+          if (doc && rabItem) {
+            const remaining = rabItemRemainingQuantity(data, doc.id, rabItem, request.id);
+            if (values.quantity > remaining) {
+              context.addIssue({
+                code: 'custom',
+                path: ['quantity'],
+                message: `Jumlah melebihi sisa kuota RAB (${remaining} ${rabItem.unit} tersisa dari ${rabItem.quantity} ${rabItem.unit}).`,
+              });
+            }
+          }
+        }
+        return;
+      }
+      if (values.sourceMode !== 'rab') return;
       const document = documents.find((doc) => doc.id === values.documentId);
       if (!document)
         context.addIssue({
@@ -115,12 +142,28 @@ export function RequestEditor({
           path: ['documentId'],
           message: 'Pilih RAB aktif untuk riset Anda.',
         });
-      else if (!document.items.some((item) => item.id === values.itemId))
-        context.addIssue({
-          code: 'custom',
-          path: ['itemId'],
-          message: 'Pilih barang yang tersedia pada RAB.',
-        });
+      else {
+        const selectedItem = document.items.find((item) => item.id === values.itemId);
+        if (!selectedItem)
+          context.addIssue({
+            code: 'custom',
+            path: ['itemId'],
+            message: 'Pilih barang yang tersedia pada RAB.',
+          });
+        else {
+          const remaining = rabItemRemainingQuantity(data, document.id, selectedItem);
+          if (values.quantity > remaining) {
+            context.addIssue({
+              code: 'custom',
+              path: ['quantity'],
+              message:
+                remaining <= 0
+                  ? `Kuota barang "${selectedItem.name}" pada RAB sudah habis (0 ${selectedItem.unit} tersisa). Gunakan pengajuan Manual (barang di luar RAB).`
+                  : `Jumlah melebihi sisa kuota RAB (${remaining} ${selectedItem.unit} tersisa dari ${selectedItem.quantity} ${selectedItem.unit}). Kurangi jumlah atau gunakan pengajuan Manual (barang di luar RAB).`,
+            });
+          }
+        }
+      }
     });
   const {
     register,
@@ -134,11 +177,14 @@ export function RequestEditor({
     resolver: zodResolver(schema),
     shouldFocusError: false,
     defaultValues: {
-      item: initialItem?.name ?? '',
-      unit: initialItem?.unit ?? 'unit',
+      item: initialItem?.name ?? params.get('item') ?? '',
+      unit: initialItem?.unit ?? params.get('unit') ?? 'unit',
       researchId: user?.researchIds[0] ?? '',
-      quantity: initialItem?.quantity ?? 1,
-      unitPrice: initialItem?.unitPrice ?? '',
+      quantity:
+        initialRemaining !== undefined
+          ? Math.max(1, initialRemaining)
+          : (initialItem?.quantity ?? 1),
+      unitPrice: initialItem?.unitPrice ?? params.get('unitPrice') ?? '',
       requiredDate: limits.minimum,
       url: '',
       notes: initialItem?.notes ?? '',
@@ -146,23 +192,36 @@ export function RequestEditor({
       sourceMode: params.has('sourceRab') || params.get('source') === 'rab' ? 'rab' : 'manual',
       documentId: initialDoc?.id ?? '',
       itemId: initialItem?.id ?? '',
+      invoiceDate: request?.invoice?.invoiceDate ?? '',
     },
   });
   const { guard, markSaved } = useUnsavedChanges(isDirty, isSubmitting);
   const { back } = useRecordNavigation();
   const [quantity, unitPrice] = useWatch({ control, name: ['quantity', 'unitPrice'] });
-  const [sourceMode, documentId] = useWatch({ control, name: ['sourceMode', 'documentId'] });
+  const [sourceMode, documentId, selectedItemId] = useWatch({
+    control,
+    name: ['sourceMode', 'documentId', 'itemId'],
+  });
   const researchId = useWatch({ control, name: 'researchId' });
   const sourceDoc = documents.find((doc) => doc.id === documentId);
+  const selectedRabItem = sourceDoc?.items.find((entry) => entry.id === selectedItemId);
+  const selectedRabRemaining =
+    sourceDoc && selectedRabItem
+      ? rabItemRemainingQuantity(data, sourceDoc.id, selectedRabItem)
+      : undefined;
   const assigned = data.research.find((project) => project.id === researchId);
   function selectItem(docId: string, itemId: string) {
-    const item = documents
-      .find((doc) => doc.id === docId)
-      ?.items.find((entry) => entry.id === itemId);
+    const doc = documents.find((entry) => entry.id === docId);
+    const item = doc?.items.find((entry) => entry.id === itemId);
+    const remaining = doc && item ? rabItemRemainingQuantity(data, doc.id, item) : undefined;
     setValue('itemId', itemId, { shouldDirty: true, shouldValidate: isSubmitted });
     setValue('item', item?.name ?? '', { shouldDirty: true, shouldValidate: isSubmitted });
     setValue('unit', item?.unit ?? 'unit', { shouldDirty: true, shouldValidate: isSubmitted });
-    setValue('quantity', item?.quantity ?? 1, { shouldDirty: true, shouldValidate: isSubmitted });
+    setValue(
+      'quantity',
+      remaining !== undefined ? Math.max(1, remaining) : (item?.quantity ?? 1),
+      { shouldDirty: true, shouldValidate: isSubmitted },
+    );
     setValue('unitPrice', item?.unitPrice ?? '', {
       shouldDirty: true,
       shouldValidate: isSubmitted,
@@ -189,6 +248,9 @@ export function RequestEditor({
         const saved = request
           ? await updateRequestApi(request.id, {
               ...basePayload,
+              ...(values.invoiceDate !== (request.invoice?.invoiceDate ?? '')
+                ? { invoiceDate: values.invoiceDate || null }
+                : {}),
               expectedRevision,
             })
           : await createRequestApi({
@@ -202,6 +264,7 @@ export function RequestEditor({
           Promise.all([
             queryClient.invalidateQueries({ queryKey: ['requests'] }),
             queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+            queryClient.invalidateQueries({ queryKey: ['rabs'] }),
           ]),
           queryClient.invalidateQueries({ queryKey: ['research-types'] }),
         ]);
@@ -409,15 +472,49 @@ export function RequestEditor({
                 />
               </Field>
             )}
-            <Field id="request-quantity" label="Jumlah" error={errors.quantity?.message}>
+            <Field
+              id="request-quantity"
+              label="Jumlah"
+              error={errors.quantity?.message}
+              {...(!request &&
+              sourceMode === 'rab' &&
+              selectedRabItem &&
+              selectedRabRemaining !== undefined
+                ? {
+                    hint: `Sisa kuota RAB: ${selectedRabRemaining} dari ${selectedRabItem.quantity} ${selectedRabItem.unit}.`,
+                  }
+                : {})}
+            >
               <input
                 {...register('quantity', { valueAsNumber: true })}
                 {...fieldAttributes('request-quantity', errors.quantity?.message)}
                 type="number"
                 min={1}
+                max={
+                  !request && sourceMode === 'rab' && selectedRabRemaining !== undefined && selectedRabRemaining > 0
+                    ? selectedRabRemaining
+                    : undefined
+                }
                 step={1}
                 required
               />
+              {!request &&
+                sourceMode === 'rab' &&
+                selectedRabItem &&
+                selectedRabRemaining !== undefined &&
+                (selectedRabRemaining <= 0 || quantity > selectedRabRemaining) && (
+                  <button
+                    type="button"
+                    className={styles.textLink}
+                    onClick={() => {
+                      setValue('sourceMode', 'manual', { shouldDirty: true, shouldValidate: true });
+                      setValue('documentId', '', { shouldDirty: true });
+                      setValue('itemId', '', { shouldDirty: true });
+                    }}
+                  >
+                    Ajukan barang ini di luar RAB (Manual)
+                  </button>
+                )}
             </Field>
             <Field id="request-unit" label="Satuan" error={errors.unit?.message}>
               <input
@@ -439,6 +536,18 @@ export function RequestEditor({
               />
             </Field>
             <Field
+              id="request-total"
+              label="Total harga (Rp)"
+              hint="Dihitung otomatis dari jumlah × harga satuan."
+            >
+              <input
+                id="request-total"
+                value={formatMoney(total)}
+                readOnly
+                tabIndex={-1}
+              />
+            </Field>
+            <Field
               id="request-date"
               label="Tanggal kebutuhan"
               error={errors.requiredDate?.message}
@@ -455,6 +564,24 @@ export function RequestEditor({
                 }
                 max={limits.maximum}
                 required
+              />
+            </Field>
+            <Field
+              id="request-invoice-date"
+              label="Tanggal invoice (opsional)"
+              error={errors.invoiceDate?.message}
+              hint={
+                request
+                  ? 'Isi atau perbarui tanggal terbit invoice pembelian.'
+                  : 'Diisi oleh Admin setelah pembelian/invoice diterbitkan.'
+              }
+            >
+              <input
+                {...register('invoiceDate')}
+                {...fieldAttributes('request-invoice-date', errors.invoiceDate?.message)}
+                type="date"
+                disabled={!request}
+                readOnly={!request}
               />
             </Field>
             <Field id="request-url" label="URL barang (opsional)" error={errors.url?.message}>
@@ -742,7 +869,7 @@ export function ResearchEditor({
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ResearchInput>({
     resolver: zodResolver(researchInputSchema),
-    defaultValues: research ?? { name: '', description: '', allocated: '' },
+    defaultValues: research ?? { name: '', description: '', allocated: '0' },
   });
   const { guard, markSaved } = useUnsavedChanges(isDirty);
   const { back } = useRecordNavigation('/research-types');
@@ -772,7 +899,10 @@ export function ResearchEditor({
       aside={
         <RecordCard title="Tentang alokasi">
           <p>Alokasi membatasi nilai request yang disetujui.</p>
-          <p className={styles.hint}>Nilai RAB dan invoice tidak otomatis mengubah alokasi.</p>
+          <p className={styles.hint}>
+            Alokasi awal dapat diisi 0 dan akan bertambah otomatis saat RAB riset diimpor. Nilai
+            invoice tidak mengubah alokasi.
+          </p>
         </RecordCard>
       }
     >

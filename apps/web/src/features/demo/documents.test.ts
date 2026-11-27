@@ -16,8 +16,9 @@ import {
   DEMO_STORAGE_KEY,
   resetDemoState,
   saveUser,
+  cancelRequest,
 } from './store';
-import { requestDateLimits } from './model';
+import { rabItemRemainingQuantity, requestDateLimits } from './model';
 import type { AttachmentRef } from './model';
 const blobs = vi.hoisted(() => {
   vi.resetModules();
@@ -292,13 +293,16 @@ describe('dokumen dan cakupan peran', () => {
       expect.stringMatching(/akses/),
     );
   });
-  it('versi baru mempertahankan sumber request, alokasi tidak berubah dan Pengaju hanya membaca risetnya', async () => {
+  it('versi baru mempertahankan sumber request, menambah alokasi riset otomatis dan Pengaju hanya membaca risetnya', async () => {
     admin();
     const allocation = getSnapshot().research.find((item) => item.id === 'smart')?.allocated;
     const first = await importRab(rab());
     const doc = visibleRab(first);
     const item = doc.items[0];
     if (!item) throw new Error('Barang kosong');
+    expect(getSnapshot().research.find((entry) => entry.id === 'smart')?.allocated).toBe(
+      String(Number(allocation) + 200),
+    );
     logoutDemo();
     loginDemo('pengaju@gmail.com', 'pengaju123');
     saveRequest(
@@ -322,7 +326,9 @@ describe('dokumen dan cakupan peran', () => {
     const second = await importRab({ ...rab(), items: [{ ...item, name: 'Versi kedua' }] });
     expect(visibleRab(first).active).toBe(false);
     expect(visibleRab(second).version).toBe(3);
-    expect(getSnapshot().research.find((item) => item.id === 'smart')?.allocated).toBe(allocation);
+    expect(getSnapshot().research.find((entry) => entry.id === 'smart')?.allocated).toBe(
+      String(Number(allocation) + 400),
+    );
     logoutDemo();
     loginDemo('pengaju@gmail.com', 'pengaju123');
     expect(
@@ -333,6 +339,66 @@ describe('dokumen dan cakupan peran', () => {
     ).toHaveLength(1);
     expect(visibleRab(first).items[0]?.name).toBe('Sensor');
     expect(getSnapshot().requests[0]?.item).toBe('Sensor');
+  });
+  it('mengurangi sisa kuota barang RAB saat diajukan, menolak kelebihan kuota RAB, mengembalikan kuota saat dibatalkan, dan mengizinkan pengajuan manual di luar RAB', async () => {
+    admin();
+    const docId = await importRab(rab());
+    const doc = visibleRab(docId);
+    const item = doc.items[0]!;
+    expect(rabItemRemainingQuantity(getSnapshot(), docId, item)).toBe(2);
+
+    logoutDemo();
+    loginDemo('pengaju@gmail.com', 'pengaju123');
+    const req1 = saveRequest(
+      {
+        item: item.name,
+        researchId: doc.researchId,
+        quantity: 1,
+        unit: item.unit,
+        unitPrice: item.unitPrice,
+        requiredDate: requestDateLimits().minimum,
+        url: '',
+        notes: '',
+      },
+      undefined,
+      { documentId: docId, itemId: item.id },
+    );
+    expect(rabItemRemainingQuantity(getSnapshot(), docId, item)).toBe(1);
+
+    expect(() =>
+      saveRequest(
+        {
+          item: item.name,
+          researchId: doc.researchId,
+          quantity: 2,
+          unit: item.unit,
+          unitPrice: item.unitPrice,
+          requiredDate: requestDateLimits().minimum,
+          url: '',
+          notes: '',
+        },
+        undefined,
+        { documentId: docId, itemId: item.id },
+      ),
+    ).toThrow(/sisa kuota RAB|di luar RAB/);
+
+    // Pengajuan manual (di luar RAB) tetap diizinkan meskipun melebihi sisa kuota RAB
+    const manualId = saveRequest({
+      item: item.name,
+      researchId: doc.researchId,
+      quantity: 5,
+      unit: item.unit,
+      unitPrice: item.unitPrice,
+      requiredDate: requestDateLimits().minimum,
+      url: '',
+      notes: 'Pengajuan manual di luar RAB',
+    });
+    expect(visibleRequest(manualId).rabItemId).toBeNull();
+    expect(rabItemRemainingQuantity(getSnapshot(), docId, item)).toBe(1);
+
+    // Saat request dari RAB dibatalkan, kuota kembali menjadi 2
+    cancelRequest(req1);
+    expect(rabItemRemainingQuantity(getSnapshot(), docId, item)).toBe(2);
   });
   it('snapshot lama mendapat default invoice, satuan dan RAB tanpa kehilangan data', () => {
     const data = getSnapshot();

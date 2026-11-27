@@ -22,6 +22,13 @@ export const moneyStringSchema = z
     }
   }, 'Masukkan nominal yang valid.');
 
+export const nonNegativeAllocatedSchema = moneyStringSchema
+  .refine((value) => new Prisma.Decimal(value).gte(0), 'Nominal tidak boleh negatif.')
+  .refine(
+    (value) => new Prisma.Decimal(value).lte(MAX_ALLOCATED_DECIMAL),
+    'Nominal alokasi melebihi batas maksimum yang diizinkan.',
+  );
+
 export const positiveAllocatedSchema = moneyStringSchema
   .refine((value) => new Prisma.Decimal(value).gt(0), 'Nominal harus lebih dari nol.')
   .refine(
@@ -41,7 +48,7 @@ export const createResearchTypeSchema = z.strictObject({
     .max(2000, 'Deskripsi maksimal 2.000 karakter.')
     .optional()
     .default(''),
-  allocated: positiveAllocatedSchema,
+  allocated: nonNegativeAllocatedSchema.optional().default('0'),
 });
 
 export const updateResearchTypeSchema = z
@@ -57,7 +64,7 @@ export const updateResearchTypeSchema = z
       .trim()
       .max(2000, 'Deskripsi maksimal 2.000 karakter.')
       .optional(),
-    allocated: positiveAllocatedSchema.optional(),
+    allocated: nonNegativeAllocatedSchema.optional(),
   })
   .refine(
     (value) =>

@@ -6,11 +6,13 @@ import { matchesFilters } from './table-filtering';
 import { rabItemFilterColumns } from './table-filter-definitions';
 import Decimal from 'decimal.js';
 import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { TrashIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { ThemedSelect } from '@/components/ui/themed-select';
 import { useDemo } from '../demo/use-demo';
-import { importRab } from '../demo/store';
+import { importRab, syncResearchTypesFromServer } from '../demo/store';
+import { fetchResearchTypesApi } from '../research-types/api';
 import { rabItemInputSchema, formatMoney, requestTotal } from '../demo/model';
 import type { RabItemInput } from '../demo/model';
 import { inferMapping, mapRabRows, parseRabInWorker, fields } from '../demo/rab-parser';
@@ -76,7 +78,25 @@ export function RabImporter({
   onImported: (id: string) => void;
 }) {
   const { data } = useDemo();
+  const queryClient = useQueryClient();
+  const researchQuery = useQuery({
+    queryKey: ['research-types'],
+    queryFn: () => fetchResearchTypesApi(),
+  });
+  useEffect(() => {
+    if (researchQuery.data) {
+      syncResearchTypesFromServer(researchQuery.data.data);
+    }
+  }, [researchQuery.data]);
   const [researchId, setResearchId] = useState(data.research[0]?.id ?? '');
+  useEffect(() => {
+    if (
+      data.research.length > 0 &&
+      (!researchId || !data.research.some((item) => item.id === researchId))
+    ) {
+      setResearchId(data.research[0]?.id ?? '');
+    }
+  }, [data.research, researchId]);
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [pdf, setPdf] = useState<Blob | null>(null);
@@ -156,6 +176,11 @@ export function RabImporter({
     setError('');
     try {
       const id = await importRab({ researchId, name, file, items: rows.map((row) => row.values) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['rabs'] }),
+        queryClient.invalidateQueries({ queryKey: ['research-types'] }),
+        queryClient.invalidateQueries({ queryKey: ['purchase-summary'] }),
+      ]);
       toast.success('RAB berhasil diimpor. Daftar barang siap digunakan.');
       markSaved();
       onImported(id);
@@ -184,8 +209,8 @@ export function RabImporter({
     >
       <RecordCard title="Dokumen dan daftar barang">
         <p className={styles.dialogDescription}>
-          Pilih riset, periksa isi dokumen, lalu simpan daftar barang. Nilai RAB tidak mengubah
-          alokasi riset.
+          Pilih riset, periksa isi dokumen, lalu simpan daftar barang. Nilai RAB otomatis menambah
+          alokasi dana riset tujuan.
         </p>
         <ol className={styles.importSteps} aria-label="Tahapan impor">
           <li data-active={stage === 'file'}>1. Pilih file</li>

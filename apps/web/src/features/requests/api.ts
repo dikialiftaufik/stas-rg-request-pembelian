@@ -46,6 +46,7 @@ export interface CreatePurchaseRequestPayload extends RequestInput {
 }
 
 export interface UpdatePurchaseRequestPayload extends RequestInput {
+  invoiceDate?: string | null | undefined;
   expectedRevision?: number | undefined;
 }
 

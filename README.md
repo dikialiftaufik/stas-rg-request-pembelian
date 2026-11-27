@@ -42,6 +42,7 @@ Buka [aplikasi lokal](http://127.0.0.1:5173/). Frontend memakai proxy /api ke ba
 
 - [Indeks dokumentasi](docs/README.md) dan [panduan kontribusi](docs/CONTRIBUTING.md).
 - [SETUP.md](docs/getting-started/SETUP.md): tutorial pemula.
+- [DOCKER.md](docs/getting-started/DOCKER.md): panduan setup Docker & hosting produksi.
 - [SYSTEM-DESIGN.md](docs/architecture/SYSTEM-DESIGN.md): struktur, alur data, penyimpanan, dan temuan integrasi.
 - [URL-ENDPOINTS.md](docs/backend/URL-ENDPOINTS.md): endpoint backend dan peta URL frontend.
 - [Analisis struktur](docs/codebase/STRUCTURE.md), [arsitektur](docs/codebase/ARCHITECTURE.md), [stack](docs/codebase/STACK.md), [konvensi](docs/codebase/CONVENTIONS.md), [integrasi](docs/codebase/INTEGRATIONS.md), [pengujian](docs/codebase/TESTING.md), [temuan](docs/codebase/CONCERNS.md).

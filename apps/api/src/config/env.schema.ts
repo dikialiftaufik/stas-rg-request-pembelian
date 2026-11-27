@@ -1,12 +1,8 @@
 import { z } from 'zod';
 
-const booleanStringSchema = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((value) => value === 'true');
-
-export const envSchema = z.object({
+const rawEnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().trim().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   CORS_ORIGINS: z
     .string()
@@ -31,8 +27,14 @@ export const envSchema = z.object({
     .min(1)
     .regex(/^[A-Za-z0-9_-]+$/, 'AUTH_COOKIE_NAME hanya boleh berisi huruf, angka, _ atau -.')
     .default('stas_access_token'),
-  COOKIE_SECURE: booleanStringSchema,
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
 });
+
+export const envSchema = rawEnvSchema.transform((env) => ({
+  ...env,
+  COOKIE_SECURE:
+    env.COOKIE_SECURE !== undefined ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
+}));
 
 export type ApiEnv = z.infer<typeof envSchema>;
 

@@ -259,6 +259,19 @@ describe('ResearchTypesService & DTO Validation', () => {
         name: 'Riset Uji',
         allocated: '0',
       }).success,
+    ).toBe(true);
+
+    expect(
+      createResearchTypeSchema.safeParse({
+        name: 'Riset Uji',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      createResearchTypeSchema.safeParse({
+        name: 'Riset Uji',
+        allocated: '-100',
+      }).success,
     ).toBe(false);
 
     expect(

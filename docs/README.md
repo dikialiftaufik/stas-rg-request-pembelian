@@ -7,6 +7,7 @@ root repository kecuali dinyatakan lain.
 | Kelompok                                    | Isi dan titik masuk                                                         |
 | ------------------------------------------- | --------------------------------------------------------------------------- |
 | [Getting started](getting-started/SETUP.md) | Instalasi, PostgreSQL, environment, migrasi, seed, login, troubleshooting   |
+| [Hosting Docker](getting-started/DOCKER.md) | Arsitektur container, Docker Compose, environment produksi, migrasi & seed  |
 | [Frontend](frontend/README.md)              | Struktur React, aset, design system, rute, dan alur kontribusi UI           |
 | [Backend](backend/README.md)                | Modul NestJS, pengembangan API, kontrak HTTP, dan database                  |
 | [Arsitektur](architecture/SYSTEM-DESIGN.md) | Alur lintas aplikasi, kepemilikan data, integrasi, dan batas implementasi   |

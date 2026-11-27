@@ -147,11 +147,10 @@ export class AuthService {
   getAuthCookieOptions(): CookieOptions {
     const expiresInSeconds = this.configService.get('JWT_EXPIRES_IN_SECONDS', { infer: true });
     const secure = this.configService.get('COOKIE_SECURE', { infer: true });
-    const nodeEnv = this.configService.get('NODE_ENV', { infer: true });
 
     return {
       httpOnly: true,
-      secure: nodeEnv === 'production' ? true : secure,
+      secure,
       sameSite: 'lax',
       path: '/',
       maxAge: expiresInSeconds * 1000,
@@ -160,11 +159,10 @@ export class AuthService {
 
   getClearCookieOptions(): CookieOptions {
     const secure = this.configService.get('COOKIE_SECURE', { infer: true });
-    const nodeEnv = this.configService.get('NODE_ENV', { infer: true });
 
     return {
       httpOnly: true,
-      secure: nodeEnv === 'production' ? true : secure,
+      secure,
       sameSite: 'lax',
       path: '/',
     };

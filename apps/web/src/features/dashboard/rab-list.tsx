@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import { useDemo } from '../demo/use-demo';
 import { loadRabFile, scopedRabs } from '../demo/store';
-import { formatDate, formatMoney, requestTotal } from '../demo/model';
+import { formatDate, formatMoney, rabItemRemainingQuantity, requestTotal } from '../demo/model';
 import type { RabDocument } from '../demo/model';
 import { ThemedSelect } from '@/components/ui/themed-select';
 import { useRecordNavigation, rememberScroll } from './record-navigation';
@@ -185,34 +185,57 @@ export function RabDetails({ doc }: { doc: RabDocument }) {
                     }}
                   />
                 ))}
+                <th scope="col">Sisa kuota</th>
                 <th scope="col">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              {rows.slice((page - 1) * size, page * size).map((item) => (
-                <tr key={item.id}>
-                  <td className={styles.itemCell}>{item.name}</td>
-                  <td className={styles.money}>{item.quantity}</td>
-                  <td>{item.unit}</td>
-                  <td className={styles.money}>{formatMoney(item.unitPrice)}</td>
-                  <td className={styles.money}>{formatMoney(requestTotal(item))}</td>
-                  <td>{item.notes || '—'}</td>
-                  <td>
-                    {user?.role === 'pengaju' && doc.active ? (
-                      <Link
-                        className={styles.textLink}
-                        to={link(
-                          `/requests/new?sourceRab=${encodeURIComponent(doc.id)}&sourceItem=${encodeURIComponent(item.id)}`,
-                        )}
-                      >
-                        Ajukan barang ini
-                      </Link>
-                    ) : (
-                      <span className={styles.hint}>{doc.active ? 'Tersedia' : 'Arsip'}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {rows.slice((page - 1) * size, page * size).map((item) => {
+                const remaining = rabItemRemainingQuantity(data, doc.id, item);
+                return (
+                  <tr key={item.id}>
+                    <td className={styles.itemCell}>{item.name}</td>
+                    <td className={styles.money}>{item.quantity}</td>
+                    <td>{item.unit}</td>
+                    <td className={styles.money}>{formatMoney(item.unitPrice)}</td>
+                    <td className={styles.money}>{formatMoney(requestTotal(item))}</td>
+                    <td>{item.notes || '—'}</td>
+                    <td className={styles.money}>
+                      {remaining} / {item.quantity} {item.unit}
+                    </td>
+                    <td>
+                      {user?.role === 'pengaju' && doc.active ? (
+                        remaining > 0 ? (
+                          <Link
+                            className={styles.textLink}
+                            to={link(
+                              `/requests/new?sourceRab=${encodeURIComponent(doc.id)}&sourceItem=${encodeURIComponent(item.id)}`,
+                            )}
+                          >
+                            Ajukan barang ini
+                          </Link>
+                        ) : (
+                          <div>
+                            <span className={styles.hint}>Kuota habis · </span>
+                            <Link
+                              className={styles.textLink}
+                              to={link(
+                                `/requests/new?source=manual&item=${encodeURIComponent(item.name)}&unit=${encodeURIComponent(item.unit)}&unitPrice=${encodeURIComponent(item.unitPrice)}`,
+                              )}
+                            >
+                              Ajukan di luar RAB
+                            </Link>
+                          </div>
+                        )
+                      ) : (
+                        <span className={styles.hint}>
+                          {doc.active ? (remaining > 0 ? 'Tersedia' : 'Kuota habis') : 'Arsip'}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {rows.length === 0 && (

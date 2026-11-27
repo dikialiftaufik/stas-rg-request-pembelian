@@ -1,7 +1,18 @@
 import type { Prisma } from '@prisma/client';
 
 export const rabInclude = {
-  items: { orderBy: { id: 'asc' as const } },
+  items: {
+    orderBy: { id: 'asc' as const },
+    include: {
+      requests: {
+        where: {
+          deleted: false,
+          status: { notIn: ['rejected', 'cancelled'] },
+        },
+        select: { quantity: true },
+      },
+    },
+  },
   source: {
     select: { id: true, name: true, mime: true, size: true, uploadedAt: true, uploadedById: true },
   },
@@ -31,13 +42,19 @@ export function toRabItem(record: RabRecord) {
           uploadedBy: record.source.uploadedById,
         }
       : null,
-    items: record.items.map((item) => ({
-      id: item.id,
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      unitPrice: item.unitPrice.toFixed(2),
-      notes: item.notes,
-    })),
+    items: record.items.map((item) => {
+      const usedQuantity = (item.requests ?? []).reduce((sum, req) => sum + req.quantity, 0);
+      const remainingQuantity = Math.max(0, item.quantity - usedQuantity);
+      return {
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        usedQuantity,
+        remainingQuantity,
+        unit: item.unit,
+        unitPrice: item.unitPrice.toFixed(2),
+        notes: item.notes,
+      };
+    }),
   };
 }

@@ -149,7 +149,9 @@ export function toPurchaseRequestItem(record: RequestRecord): PurchaseRequestIte
     record.invoiceUpdatedById !== null &&
     (record.invoiceFile !== null ||
       record.invoiceUrl.trim().length > 0 ||
-      record.invoiceAmount !== null);
+      record.invoiceAmount !== null ||
+      record.invoiceDate !== null ||
+      Boolean(record.invoiceNumber?.trim()));
 
   return {
     id: record.id,
@@ -356,6 +358,26 @@ export class PurchaseRequestsService {
         });
         if (!source)
           throw new BadRequestException('Sumber RAB tidak aktif atau tidak sesuai riset.');
+        const usedAgg = await tx.purchaseRequest.aggregate({
+          where: {
+            deleted: false,
+            status: { notIn: ['rejected', 'cancelled'] },
+            OR: [
+              { rabSourceItemId: source.id },
+              { rabDocumentId: source.documentId, rabItemId: source.id },
+            ],
+          },
+          _sum: { quantity: true },
+        });
+        const usedQty = usedAgg._sum.quantity ?? 0;
+        const remainingQty = Math.max(0, source.quantity - usedQty);
+        if (dto.quantity > remainingQty) {
+          throw new BadRequestException(
+            remainingQty <= 0
+              ? `Kuota barang "${source.name}" pada RAB sudah habis (0 ${source.unit} tersisa). Gunakan pengajuan Manual (barang di luar RAB).`
+              : `Jumlah melebihi sisa kuota RAB (${remainingQty} ${source.unit} tersisa dari ${source.quantity} ${source.unit}). Kurangi jumlah atau gunakan pengajuan Manual (barang di luar RAB).`,
+          );
+        }
         rabSourceItemId = source.id;
       } else if (dto.rabDocumentId || dto.rabItemId)
         throw new BadRequestException('Pengajuan manual tidak menggunakan referensi RAB.');
@@ -440,6 +462,10 @@ export class PurchaseRequestsService {
       );
     }
 
+    if (dto.invoiceDate && dto.invoiceDate > getJakartaDateIso()) {
+      throw new BadRequestException('Tanggal invoice tidak boleh melewati hari ini.');
+    }
+
     const research = await this.prisma.researchType.findUnique({
       where: { id: dto.researchId },
     });
@@ -458,6 +484,36 @@ export class PurchaseRequestsService {
 
     const updated = await serializable(this.prisma, async (tx) => {
       await claimRequest(tx, existing);
+      const targetRabItemId =
+        existing.researchId === dto.researchId
+          ? (existing.rabSourceItemId ?? existing.rabItemId)
+          : null;
+      if (targetRabItemId && dto.quantity > existing.quantity && typeof tx.rabItem?.findUnique === 'function') {
+        const rabSource = await tx.rabItem.findUnique({
+          where: { id: targetRabItemId },
+        });
+        if (rabSource) {
+          const usedAgg = await tx.purchaseRequest.aggregate({
+            where: {
+              id: { not: existing.id },
+              deleted: false,
+              status: { notIn: ['rejected', 'cancelled'] },
+              OR: [
+                { rabSourceItemId: rabSource.id },
+                { rabDocumentId: rabSource.documentId, rabItemId: rabSource.id },
+              ],
+            },
+            _sum: { quantity: true },
+          });
+          const usedQty = usedAgg._sum.quantity ?? 0;
+          const remainingQty = Math.max(0, rabSource.quantity - usedQty);
+          if (dto.quantity > remainingQty) {
+            throw new BadRequestException(
+              `Jumlah melebihi sisa kuota RAB (${remainingQty} ${rabSource.unit} tersisa dari ${rabSource.quantity} ${rabSource.unit}).`,
+            );
+          }
+        }
+      }
       if (COMMITTED_REQUEST_STATUSES.includes(existing.status)) {
         const currentResearch = await tx.researchType.findUniqueOrThrow({
           where: { id: dto.researchId },
@@ -470,6 +526,26 @@ export class PurchaseRequestsService {
           tx,
         );
       }
+      const invoicePatch =
+        dto.invoiceDate !== undefined
+          ? {
+              invoiceDate: dto.invoiceDate,
+              ...(dto.invoiceDate !== null
+                ? {
+                    invoiceUpdatedAt: new Date(
+                      Math.max(
+                        Date.now(),
+                        existing.invoiceUpdatedAt ? existing.invoiceUpdatedAt.getTime() + 1 : 0,
+                      ),
+                    ),
+                    invoiceUpdatedById: actor.id,
+                    ...(existing.invoiceAmount === null
+                      ? { invoiceAmount: nextPrice.times(dto.quantity) }
+                      : {}),
+                  }
+                : {}),
+            }
+          : {};
       const saved = await tx.purchaseRequest.update({
         where: { id },
         data: {
@@ -483,6 +559,7 @@ export class PurchaseRequestsService {
           notes: dto.notes,
           rabDocumentId: existing.researchId === dto.researchId ? existing.rabDocumentId : null,
           rabItemId: existing.researchId === dto.researchId ? existing.rabItemId : null,
+          ...invoicePatch,
           revision: { increment: 1 },
         },
         include: requestInclude,

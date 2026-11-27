@@ -53,7 +53,7 @@ export const userSchema = z.object({
 export const researchInputSchema = z.object({
   name: z.string().trim().min(1, 'Nama riset wajib diisi.'),
   description: z.string().trim(),
-  allocated: positiveMoneySchema,
+  allocated: moneySchema,
 });
 export const researchSchema = researchInputSchema.extend({ id: z.string() });
 export const attachmentSchema = z.object({
@@ -128,7 +128,11 @@ export const rabItemInputSchema = z.object({
   unitPrice: positiveMoneySchema,
   notes: z.string().trim(),
 });
-export const rabItemSchema = rabItemInputSchema.extend({ id: z.string() });
+export const rabItemSchema = rabItemInputSchema.extend({
+  id: z.string(),
+  usedQuantity: z.number().int().nonnegative().optional(),
+  remainingQuantity: z.number().int().nonnegative().optional(),
+});
 export const rabDocumentSchema = z.object({
   id: z.string(),
   researchId: z.string(),
@@ -346,4 +350,46 @@ export function researchUsed(data: DemoSnapshot, id: string) {
         !request.deleted && request.researchId === id && committedStatuses.includes(request.status),
     )
     .reduce((sum, request) => sum.plus(requestTotal(request)), new Decimal(0));
+}
+
+export const quotaConsumingStatuses: RequestStatus[] = [
+  'pending_review',
+  'approved',
+  'ordered',
+  'in_transit',
+  'delivered',
+  'completed',
+];
+
+export function rabItemUsedQuantity(
+  data: Pick<DemoSnapshot, 'requests'>,
+  documentId: string,
+  item: Pick<RabItem, 'id' | 'usedQuantity'>,
+  excludeRequestId?: string,
+): number {
+  const matching = data.requests.filter(
+    (request) =>
+      !request.deleted &&
+      request.id !== excludeRequestId &&
+      quotaConsumingStatuses.includes(request.status) &&
+      ((request.rabDocumentId === documentId && request.rabItemId === item.id) ||
+        request.rabSourceItemId === item.id),
+  );
+  const localUsed = matching.reduce((sum, request) => sum + request.quantity, 0);
+  if (excludeRequestId !== undefined || matching.length > 0) {
+    return localUsed;
+  }
+  return item.usedQuantity ?? 0;
+}
+
+export function rabItemRemainingQuantity(
+  data: Pick<DemoSnapshot, 'requests'>,
+  documentId: string,
+  item: Pick<RabItem, 'id' | 'quantity' | 'usedQuantity'>,
+  excludeRequestId?: string,
+): number {
+  return Math.max(
+    0,
+    item.quantity - rabItemUsedQuantity(data, documentId, item, excludeRequestId),
+  );
 }

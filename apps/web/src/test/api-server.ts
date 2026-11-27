@@ -128,8 +128,25 @@ export const apiServer = setupServer(
       },
       items: input.items.map((item) => ({ ...item, id: crypto.randomUUID() })),
     };
+    const rabTotal = input.items.reduce(
+      (sum, item) => sum.plus(new Decimal(item.unitPrice).times(item.quantity)),
+      new Decimal(0),
+    );
     snapshot = {
       ...snapshot,
+      research: snapshot.research.map((item) =>
+        item.id === input.researchId
+          ? {
+              ...item,
+              allocated: new Decimal(item.allocated)
+                .plus(rabTotal)
+                .toDecimalPlaces(2)
+                .toFixed(2)
+                .replace(/\.00$/, '')
+                .replace(/(\.\d)0$/, '$1'),
+            }
+          : item,
+      ),
       rabDocuments: [
         ...snapshot.rabDocuments.map((doc) =>
           doc.researchId === input.researchId ? { ...doc, active: false } : doc,

@@ -81,6 +81,10 @@ export const updatePurchaseRequestSchema = z.strictObject({
   requiredDate: isoDateSchema,
   url: httpUrlOrEmptySchema.optional().default(''),
   notes: z.string().trim().max(4000).optional().default(''),
+  invoiceDate: z
+    .union([isoDateSchema, z.literal(''), z.null()])
+    .optional()
+    .transform((val) => (val === '' ? null : val)),
   expectedRevision: z.number().int().nonnegative(),
 });
 

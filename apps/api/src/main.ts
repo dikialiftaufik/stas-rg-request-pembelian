@@ -13,10 +13,11 @@ async function bootstrap(): Promise<void> {
   configureApp(app);
 
   const configService = app.get<ConfigService<ApiEnv, true>>(ConfigService);
+  const host = configService.get('HOST', { infer: true });
   const port = configService.get('PORT', { infer: true });
 
-  await app.listen(port, '127.0.0.1');
-  logger.log(`STAS-RG API berjalan di http://127.0.0.1:${String(port)}/api/v1`);
+  await app.listen(port, host);
+  logger.log(`STAS-RG API berjalan di http://${host}:${String(port)}/api/v1`);
 }
 
 void bootstrap();

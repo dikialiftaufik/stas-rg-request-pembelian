@@ -375,6 +375,9 @@ describe('purchase revision with isolated PostgreSQL', () => {
       items: [{ name: 'Sensor', quantity: 2, unit: 'unit', unitPrice: '500000', notes: '' }],
     };
     const first = (await rabs.createVersion(metadata, csv, admin)).data;
+    expect(
+      (await db.researchType.findUniqueOrThrow({ where: { id: researchId } })).allocated.toFixed(0),
+    ).toBe('2000000');
     const own = await login(owner),
       foreign = await login(other);
     await request(app.getHttpServer())
