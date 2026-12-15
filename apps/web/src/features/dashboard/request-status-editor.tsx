@@ -17,7 +17,11 @@ import { fieldAttributes } from './form-utils';
 import styles from './dashboard.module.css';
 
 const schema = z
-  .object({ nextStatus: statusSchema, reason: z.string().trim() })
+  .object({
+    nextStatus: statusSchema,
+    reason: z.string().trim(),
+    allowReplacement: z.boolean().optional(),
+  })
   .refine((value) => value.nextStatus !== 'rejected' || value.reason.length > 0, {
     path: ['reason'],
     message: 'Jelaskan alasan penolakan agar Pengaju dapat menindaklanjuti.',
@@ -45,7 +49,7 @@ export function RequestStatusEditor({
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { nextStatus: options[0] ?? expectedStatus, reason: '' },
+    defaultValues: { nextStatus: options[0] ?? expectedStatus, reason: '', allowReplacement: false },
   });
   const { guard, markSaved } = useUnsavedChanges(isDirty, isSubmitting);
   const nextStatus = useWatch({ control, name: 'nextStatus' });
@@ -111,6 +115,12 @@ export function RequestStatusEditor({
             required={nextStatus === 'rejected'}
           />
         </Field>
+        {nextStatus === 'rejected' && (
+          <label htmlFor="allow-replacement">
+            <input id="allow-replacement" type="checkbox" {...register('allowReplacement')} />{' '}
+            Barang habis — izinkan Pengaju mengajukan link pengganti
+          </label>
+        )}
         <p className={styles.hint}>
           Pastikan tahapan sudah benar. Perubahan dicatat dan diberitahukan kepada Pengaju.
         </p>

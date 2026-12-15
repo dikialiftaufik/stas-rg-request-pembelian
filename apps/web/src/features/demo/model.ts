@@ -186,7 +186,7 @@ export const replacementInputSchema = z.object({
 export const replacementCaseSchema = z.object({
   id: z.string(),
   requestId: z.string(),
-  originStatus: z.enum(['approved', 'ordered']),
+  originStatus: z.enum(['approved', 'ordered', 'rejected']),
   reason: z.string(),
   requestedBy: z.string(),
   requestedAt: z.iso.datetime(),
@@ -199,7 +199,7 @@ export const replacementSchema = replacementInputSchema.extend({
   id: z.string(),
   previousUrl: z.string(),
   previousUnitPrice: moneySchema,
-  originStatus: z.enum(['approved', 'ordered']),
+  originStatus: z.enum(['approved', 'ordered', 'rejected']),
   status: z.enum(['pending', 'accepted', 'rejected']),
   createdBy: z.string(),
   createdAt: z.iso.datetime(),

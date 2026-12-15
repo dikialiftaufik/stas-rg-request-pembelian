@@ -23,7 +23,8 @@ export function isPurchaseBlocked(request: Pick<DemoRequest, 'replacementCases' 
   return Boolean(latest && latest.status !== 'accepted');
 }
 export function replacementTaskForActor(request: DemoRequest, actor: DemoUser | null | undefined) {
-  if (!actor || request.deleted || !['approved', 'ordered'].includes(request.status)) return null;
+  if (!actor || request.deleted || !['approved', 'ordered', 'rejected'].includes(request.status))
+    return null;
   if (actor.role !== 'admin' && request.ownerId !== actor.id) return null;
   const current = openReplacementCase(request);
   const latest = request.replacements.at(-1);

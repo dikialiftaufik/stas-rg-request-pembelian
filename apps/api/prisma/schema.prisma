@@ -37,6 +37,7 @@ enum SubmissionStatus {
 enum ReplacementOriginStatus {
   approved
   ordered
+  rejected
 
   @@map("replacement_origin_status")
 }

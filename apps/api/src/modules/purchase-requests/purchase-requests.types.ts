@@ -32,7 +32,7 @@ export interface RequestStatusChangeItem {
 export interface ReplacementCaseItem {
   id: string;
   requestId: string;
-  originStatus: 'approved' | 'ordered';
+  originStatus: 'approved' | 'ordered' | 'rejected';
   reason: string;
   requestedBy: string;
   requestedAt: string;
@@ -48,7 +48,7 @@ export interface RequestReplacementProposalItem {
   reason: string;
   previousUrl: string;
   previousUnitPrice: string;
-  originStatus: 'approved' | 'ordered';
+  originStatus: 'approved' | 'ordered' | 'rejected';
   status: 'pending' | 'accepted' | 'rejected';
   createdBy: string;
   createdAt: string;

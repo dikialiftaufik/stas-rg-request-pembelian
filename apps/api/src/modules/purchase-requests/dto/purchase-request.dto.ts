@@ -104,6 +104,7 @@ export const changeRequestStatusSchema = z
     expectedRevision: z.number().int().nonnegative(),
     nextStatus: requestStatusSchema,
     reason: z.string().trim().max(2000).optional().default(''),
+    allowReplacement: z.boolean().optional(),
   })
   .refine((value) => value.nextStatus !== 'rejected' || value.reason.length > 0, {
     path: ['reason'],

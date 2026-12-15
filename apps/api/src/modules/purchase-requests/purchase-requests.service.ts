@@ -796,6 +796,19 @@ export class PurchaseRequestsService {
         },
       });
 
+      let createdCaseId: string | null = null;
+      if (dto.nextStatus === 'rejected' && dto.allowReplacement && existing.ownerId) {
+        const replacementCase = await tx.requestReplacementCase.create({
+          data: {
+            requestId: existing.id,
+            originStatus: 'rejected',
+            reason,
+            requestedById: actor.id,
+          },
+        });
+        createdCaseId = replacementCase.id;
+      }
+
       const saved = await tx.purchaseRequest.update({
         where: { id },
         data: {
@@ -811,7 +824,15 @@ export class PurchaseRequestsService {
           data: {
             recipientId: existing.ownerId,
             requestId: existing.id,
-            message: `${existing.item}: ${statusLabel}.${reason ? ` ${reason}` : ''}`,
+            ...(createdCaseId
+              ? {
+                  kind: 'replacement' as const,
+                  replacementCaseId: createdCaseId,
+                  message: `${existing.item}: ${statusLabel}. Ajukan link pengganti. ${reason}`,
+                }
+              : {
+                  message: `${existing.item}: ${statusLabel}.${reason ? ` ${reason}` : ''}`,
+                }),
           },
         });
 
@@ -953,9 +974,13 @@ export class PurchaseRequestsService {
       const existing = await this.getVisibleRequest(id, actor, tx);
       this.ensureRevision(existing.revision, dto.expectedRevision);
       if (!existing.ownerId) throw new BadRequestException('Request belum memiliki Pengaju.');
-      if (existing.status !== 'approved' && existing.status !== 'ordered')
+      if (
+        existing.status !== 'approved' &&
+        existing.status !== 'ordered' &&
+        existing.status !== 'rejected'
+      )
         throw new BadRequestException(
-          'Link pengganti hanya tersedia setelah disetujui dan sebelum pengiriman.',
+          'Link pengganti hanya tersedia untuk request disetujui, dipesan, atau ditolak.',
         );
       if (existing.status === 'ordered' && !dto.confirmOriginalOrderUnavailable)
         throw new BadRequestException(
@@ -1009,7 +1034,7 @@ export class PurchaseRequestsService {
       const current = existing.replacementCases.find(
         (c) => c.id === dto.caseId && c.status === 'awaiting_link',
       );
-      if (!current || !['approved', 'ordered'].includes(existing.status))
+      if (!current || !['approved', 'ordered', 'rejected'].includes(existing.status))
         throw new ConflictException('Kasus tidak lagi menunggu link baru.');
       const price = new Prisma.Decimal(dto.unitPrice);
       if (dto.url === existing.url && price.eq(existing.unitPrice))
@@ -1072,7 +1097,7 @@ export class PurchaseRequestsService {
         !latest ||
         latest.id !== proposalId ||
         latest.status !== 'pending' ||
-        !['approved', 'ordered'].includes(existing.status)
+        !['approved', 'ordered', 'rejected'].includes(existing.status)
       )
         throw new ConflictException('Penawaran tidak aktif atau sudah ditanggapi.');
       const legacy = latest.proposedByRole === 'admin';
@@ -1101,6 +1126,45 @@ export class PurchaseRequestsService {
           latest.unitPrice.times(existing.quantity),
           tx,
         );
+        if (existing.status === 'rejected') {
+          const targetRabItemId = existing.rabSourceItemId ?? existing.rabItemId;
+          if (
+            existing.purchaseKind === 'rab' &&
+            targetRabItemId &&
+            typeof tx.rabItem?.findUnique === 'function'
+          ) {
+            const rabSource = await tx.rabItem.findUnique({ where: { id: targetRabItemId } });
+            if (rabSource) {
+              const usedAgg = await tx.purchaseRequest.aggregate({
+                where: {
+                  id: { not: existing.id },
+                  deleted: false,
+                  status: { notIn: ['rejected', 'cancelled'] },
+                  OR: [
+                    { rabSourceItemId: rabSource.id },
+                    { rabDocumentId: rabSource.documentId, rabItemId: rabSource.id },
+                  ],
+                },
+                _sum: { quantity: true },
+              });
+              const remainingQty = Math.max(0, rabSource.quantity - (usedAgg._sum.quantity ?? 0));
+              if (existing.quantity > remainingQty) {
+                throw new BadRequestException(
+                  `Kuota RAB tersisa ${remainingQty} ${rabSource.unit}, tidak cukup untuk menyetujui kembali request ini.`,
+                );
+              }
+            }
+          }
+          await tx.requestStatusHistory.create({
+            data: {
+              requestId: id,
+              fromStatus: 'rejected',
+              toStatus: 'approved',
+              actorId: actor.id,
+              reason: 'Link pengganti disetujui oleh Admin.',
+            },
+          });
+        }
       }
       await tx.requestReplacementProposal.update({
         where: { id: proposalId },
@@ -1144,7 +1208,11 @@ export class PurchaseRequestsService {
           where: { id },
           data: {
             ...(dto.decision === 'accepted'
-              ? { url: latest.url, unitPrice: latest.unitPrice }
+              ? {
+                  url: latest.url,
+                  unitPrice: latest.unitPrice,
+                  ...(existing.status === 'rejected' ? { status: 'approved' as const } : {}),
+                }
               : {}),
             revision: { increment: 1 },
           },

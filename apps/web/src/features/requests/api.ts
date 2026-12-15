@@ -136,6 +136,7 @@ export async function changeRequestStatusApi(
     expectedRevision?: number | undefined;
     nextStatus: RequestStatus;
     reason?: string | undefined;
+    allowReplacement?: boolean | undefined;
   },
 ): Promise<DemoRequest> {
   const raw = await apiRequest<unknown>(`/requests/${encodeURIComponent(id)}/status`, {
@@ -144,6 +145,7 @@ export async function changeRequestStatusApi(
       expectedStatus: payload.expectedStatus,
       nextStatus: payload.nextStatus,
       reason: payload.reason ?? '',
+      allowReplacement: payload.allowReplacement ?? false,
       ...(payload.expectedRevision !== undefined
         ? { expectedRevision: payload.expectedRevision }
         : {}),

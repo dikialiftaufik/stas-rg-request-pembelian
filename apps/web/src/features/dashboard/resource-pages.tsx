@@ -104,7 +104,9 @@ export function RequestTimeline({ request }: { request: DemoRequest }) {
           );
         })}
       </ol>
-      {!replacement && <ReplacementBranch request={request} />}
+      {(!replacement || replacement.originStatus === 'rejected') && (
+        <ReplacementBranch request={request} />
+      )}
       {terminal && (
         <p className={styles.terminalNotice}>
           <StatusBadge status={request.status} />{' '}
