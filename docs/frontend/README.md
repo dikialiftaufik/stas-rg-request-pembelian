@@ -7,14 +7,15 @@ menggunakan sesi API.
 
 ## Panduan
 
-| Dokumen                                      | Kegunaan                                                                |
-| -------------------------------------------- | ----------------------------------------------------------------------- |
-| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)         | Pedoman utama branding, token, komponen, interaksi, responsif, dan QA   |
-| [DESIGN.md](DESIGN.md)                       | Ringkasan visual dan metadata desain; detail mengacu design system      |
-| [DESIGN-SYSTEM-TOC.md](DESIGN-SYSTEM-TOC.md) | Dasar analisis struktur delapan bab design system                       |
-| [ROUTES.md](ROUTES.md)                       | URL halaman, route guard, query UI, dan navigasi                        |
-| [Konteks produk](../product/PRODUCT.md)      | Pengguna, pekerjaan, dan alur bisnis; catatan warisan diberi penjelasan |
-| [Kontrak API](../backend/URL-ENDPOINTS.md)   | Endpoint dan bentuk payload yang dipakai adapter frontend               |
+| Dokumen                                              | Kegunaan                                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [DESIGN-SYSTEM-SUMMARY.md](DESIGN-SYSTEM-SUMMARY.md) | Konteks ringkas AI untuk redesign: produk, alur, visual, interaksi, dan source terbaru |
+| [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md)                 | Pedoman utama branding, token, komponen, interaksi, responsif, dan QA                  |
+| [DESIGN.md](DESIGN.md)                               | Ringkasan visual dan metadata desain; detail mengacu design system                     |
+| [DESIGN-SYSTEM-TOC.md](DESIGN-SYSTEM-TOC.md)         | Dasar analisis struktur delapan bab design system                                      |
+| [ROUTES.md](ROUTES.md)                               | URL halaman, route guard, query UI, dan navigasi                                       |
+| [Konteks produk](../product/PRODUCT.md)              | Pengguna, pekerjaan, dan alur bisnis; catatan warisan diberi penjelasan                |
+| [Kontrak API](../backend/URL-ENDPOINTS.md)           | Endpoint dan bentuk payload yang dipakai adapter frontend                              |
 
 ## Struktur dan batas tanggung jawab
 
