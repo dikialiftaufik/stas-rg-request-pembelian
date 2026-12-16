@@ -184,7 +184,7 @@ test('periode URL dan Excel memakai seluruh hasil filter', async ({ page }) => {
   await expect(page).not.toHaveURL(/page=3/);
   await page.getByRole('button', { name: 'Urutkan Total menaik' }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Ekspor Excel' }).click();
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
   const path = await (await download).path();
   if (!path) throw new Error('Excel tidak tersedia');
   const book = new ExcelJS.Workbook();

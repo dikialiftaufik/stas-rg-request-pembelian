@@ -14,7 +14,9 @@ import {
   UserIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
+import { UtensilsCrossed } from 'lucide-react';
 import logoUrl from '../../assets/brand/logo-secondary.png';
+import logoMarkUrl from '../../assets/brand/logo-primary.png';
 import { syncRequestsFromServer, syncResearchTypesFromServer } from '../demo/store';
 import { useDemo } from '../demo/use-demo';
 import { fetchRequestsApi } from '../requests/api';
@@ -25,18 +27,16 @@ import styles from './dashboard.module.css';
 function SidebarContent({
   onNavigate,
   collapsed,
-  onCollapse,
 }: {
   onNavigate?: () => void;
   collapsed: boolean;
-  onCollapse?: () => void;
 }) {
   const { user } = useDemo();
   const { mutate: logout } = useDemoLogout();
-  const CollapseIcon = collapsed ? ChevronDoubleRightIcon : ChevronDoubleLeftIcon;
   const links = [
     { to: '/dashboard', label: 'Dashboard', icon: Squares2X2Icon },
     { to: '/requests', label: 'Pembelian Barang', icon: ShoppingCartIcon },
+    { to: '/food-purchases', label: 'Pembelian Makanan', icon: UtensilsCrossed },
     ...(user?.role === 'admin'
       ? [
           { to: '/users', label: 'Manajemen Pengguna', icon: UsersIcon },
@@ -47,17 +47,20 @@ function SidebarContent({
   return (
     <>
       <div className={styles.sidebarBrand}>
-        <img src={logoUrl} width={144} height={48} alt="STAS Research Group" />
-        {onCollapse && (
-          <button
-            className={styles.iconButton}
-            type="button"
-            aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
-            onClick={onCollapse}
-          >
-            <CollapseIcon aria-hidden="true" />
-          </button>
-        )}
+        <img
+          className={styles.brandFull}
+          src={logoUrl}
+          width={144}
+          height={48}
+          alt="STAS Research Group"
+        />
+        <img
+          className={styles.brandMark}
+          src={logoMarkUrl}
+          width={40}
+          height={40}
+          alt="STAS Research Group"
+        />
       </div>
       <nav className={styles.navigation} aria-label="Navigasi utama">
         {links.map(({ to, label, icon: Icon }) => (
@@ -123,6 +126,7 @@ export function DashboardShell() {
       Object.entries({
         '/dashboard': 'Dashboard',
         '/requests': 'Pembelian Barang',
+        '/food-purchases': 'Pembelian Makanan',
         '/users': 'Manajemen Pengguna',
         '/research-types': 'Jenis Riset',
         '/profile': 'Profil Pengguna',
@@ -132,13 +136,15 @@ export function DashboardShell() {
     const path = location.pathname;
     const section = path.startsWith('/requests/rab')
       ? 'RAB'
-      : path.startsWith('/requests')
-        ? 'Pembelian Barang'
-        : path.startsWith('/users')
-          ? 'Pengguna'
-          : path.startsWith('/research-types')
-            ? 'Jenis Riset'
-            : 'STAS-RG';
+      : path.startsWith('/food-purchases')
+        ? 'Pembelian Makanan'
+        : path.startsWith('/requests')
+          ? 'Pembelian Barang'
+          : path.startsWith('/users')
+            ? 'Pengguna'
+            : path.startsWith('/research-types')
+              ? 'Jenis Riset'
+              : 'STAS-RG';
     const tail = path.split('/').at(-1);
     const actionTitles = new Map([
       ['new', `Tambah ${section}`],
@@ -176,46 +182,60 @@ export function DashboardShell() {
         Langsung ke konten
       </a>
       <aside className={styles.sidebar} aria-label="Menu aplikasi">
-        <SidebarContent collapsed={collapsed} onCollapse={() => setCollapsed((value) => !value)} />
+        <SidebarContent collapsed={collapsed} />
       </aside>
-      <header className={styles.topbar}>
-        <span className={styles.workspaceName}>Pembelian Barang</span>
-        <button
-          className={`${styles.iconButton} ${styles.menuButton}`}
-          type="button"
-          aria-label="Buka menu navigasi"
-          aria-expanded={overlay === 'menu'}
-          onClick={() => setOverlay('menu')}
-        >
-          <Bars3Icon aria-hidden="true" />
-        </button>
-        <span className={styles.demoBadge}>STAS-RG</span>
-        <Link
-          className={`${styles.iconButton} ${styles.notificationButton}`}
-          aria-label={`Notifikasi, ${unread} belum dibaca`}
-          to="/notifications"
-        >
-          <BellIcon aria-hidden="true" />
-          {unread > 0 && (
-            <span className={styles.notificationCount} aria-hidden="true">
-              {unread}
+      <div className={styles.card}>
+        <header className={styles.topbar}>
+          <button
+            className={`${styles.iconButton} ${styles.collapseButton}`}
+            type="button"
+            aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)}
+          >
+            {collapsed ? (
+              <ChevronDoubleRightIcon aria-hidden="true" />
+            ) : (
+              <ChevronDoubleLeftIcon aria-hidden="true" />
+            )}
+          </button>
+          <span className={styles.workspaceName}>Request Pembelian</span>
+          <button
+            className={`${styles.iconButton} ${styles.menuButton}`}
+            type="button"
+            aria-label="Buka menu navigasi"
+            aria-expanded={overlay === 'menu'}
+            onClick={() => setOverlay('menu')}
+          >
+            <Bars3Icon aria-hidden="true" />
+          </button>
+          <Link
+            className={`${styles.iconButton} ${styles.notificationButton}`}
+            aria-label={`Notifikasi, ${unread} belum dibaca`}
+            to="/notifications"
+          >
+            <BellIcon aria-hidden="true" />
+            {unread > 0 && (
+              <span className={styles.notificationCount} aria-hidden="true">
+                {unread}
+              </span>
+            )}
+          </Link>
+          <Link
+            className={styles.profileButton}
+            aria-label={`Buka profil ${user.role === 'admin' ? 'Admin' : 'Pengaju'}`}
+            to="/profile"
+          >
+            <span className={styles.avatar}>
+              <UserIcon aria-hidden="true" />
             </span>
-          )}
-        </Link>
-        <Link
-          className={styles.profileButton}
-          aria-label={`Buka profil ${user.role === 'admin' ? 'Admin' : 'Pengaju'}`}
-          to="/profile"
-        >
-          <span className={styles.avatar}>
-            <UserIcon aria-hidden="true" />
-          </span>
-          {user.role === 'admin' ? 'Admin' : 'Pengaju'}
-        </Link>
-      </header>
-      <main ref={mainRef} tabIndex={-1} className={styles.main} id="dashboard-content">
-        <Outlet />
-      </main>
+            {user.role === 'admin' ? 'Admin' : 'Pengaju'}
+          </Link>
+        </header>
+        <main ref={mainRef} tabIndex={-1} className={styles.main} id="dashboard-content">
+          <Outlet />
+        </main>
+      </div>
       {overlay === 'menu' && (
         <Modal title="Menu navigasi" onClose={close} drawer>
           <div className={styles.mobileMenu}>

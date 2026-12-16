@@ -98,7 +98,7 @@ test('invoice number validates, keeps leading zeros and appears in table, detail
     fullPage: true,
   });
   const event = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Ekspor Excel' }).click();
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
   const path = await (await event).path();
   if (!path) throw new Error('Workbook not available');
   const workbook = new ExcelJS.Workbook();

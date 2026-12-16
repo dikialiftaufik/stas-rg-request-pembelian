@@ -50,44 +50,47 @@
   z-index: 20;
   width: var(--sidebar-width);
   overflow-y: auto;
-  border-right: 1px solid var(--ui-border);
-  background: var(--ui-sidebar);
+  background: transparent;
+  transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 .sidebarBrand {
   display: flex;
   min-height: 64px;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 12px 20px;
   font-size: 1rem;
   font-weight: 700;
   color: var(--ui-primary);
   white-space: nowrap;
 }
-.sidebarBrand img {
+.sidebarBrand .brandFull {
   width: 144px;
   max-width: 100%;
   height: 48px;
   object-fit: contain;
 }
-.sidebarBrand > button {
-  margin-left: auto;
+.brandMark {
+  display: none;
+}
+.collapseButton {
+  display: none;
 }
 .navigation {
   display: grid;
   align-content: start;
   flex: 1;
   gap: 4px;
-  padding: 16px 12px;
+  padding: 12px 12px 16px;
 }
 .navItem {
   display: flex;
-  min-height: 42px;
+  min-height: var(--ui-control-md);
   align-items: center;
   gap: 10px;
   border: 0;
   border-radius: var(--ui-radius-sm);
-  padding: 10px 12px;
+  padding: 10px 14px;
   background: transparent;
   color: var(--ui-muted);
   font-weight: 500;
@@ -98,8 +101,8 @@
     color 150ms;
 }
 .navItem svg {
-  width: 18px;
-  height: 18px;
+  width: var(--ui-icon-lg);
+  height: var(--ui-icon-lg);
   flex-shrink: 0;
 }
 .navItem:hover {
@@ -107,14 +110,15 @@
   color: var(--ui-ink);
 }
 .navItem[aria-current='page'] {
-  background: var(--ui-sage);
+  background: var(--ui-surface);
+  box-shadow: 0 1px 2px rgb(24 57 47 / 8%);
   color: var(--ui-primary);
   font-weight: 700;
 }
 .logoutArea {
-  margin-top: auto;
-  border-top: 1px solid var(--ui-border);
-  padding: 12px;
+  margin: auto 12px 0;
+  border-top: 1px solid color-mix(in srgb, var(--ui-border) 55%, transparent);
+  padding: 12px 0 16px;
 }
 .logoutArea button {
   width: 100%;
@@ -136,14 +140,19 @@
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
-  border-bottom: 1px solid var(--ui-border);
-  padding: 10px 24px;
-  background: var(--ui-sidebar);
+  padding: 12px 28px;
+  border-radius: 20px 20px 0 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ui-border) 70%, transparent);
+  background: var(--ui-surface);
 }
 .workspaceName {
   margin-right: auto;
-  color: var(--ui-muted);
-  font-size: var(--ui-text-label);
+  color: var(--ui-primary);
+  font-family: 'Bricolage Grotesque Variable', var(--font-sans);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 .menuButton {
   margin-right: auto;
@@ -166,8 +175,8 @@
   color: var(--ui-ink);
 }
 .iconButton svg {
-  width: 18px;
-  height: 18px;
+  width: var(--ui-icon-lg);
+  height: var(--ui-icon-lg);
 }
 .notificationButton {
   position: relative;
@@ -216,11 +225,20 @@
   width: 16px;
   height: 16px;
 }
+.card {
+  width: calc(100% - 32px);
+  max-width: 1600px;
+  min-height: calc(100svh - 32px);
+  margin: 16px auto;
+  border-radius: 20px;
+  background: var(--ui-surface);
+  box-shadow:
+    0 1px 2px rgb(24 57 47 / 4%),
+    0 8px 24px rgb(24 57 47 / 5%);
+}
 .main {
   min-width: 0;
-  max-width: 1600px;
-  margin-inline: auto;
-  padding: 32px;
+  padding: 36px;
   scroll-margin-top: 80px;
 }
 .pageHeading {
@@ -303,8 +321,8 @@
   flex-shrink: 0;
 }
 .statIcon svg {
-  width: 20px;
-  height: 20px;
+  width: var(--ui-icon-xl);
+  height: var(--ui-icon-xl);
 }
 .sectionHeading {
   margin-bottom: 16px;
@@ -467,9 +485,34 @@
 .primaryButton svg,
 .secondaryButton svg,
 .dangerButton svg {
-  width: 16px;
-  height: 16px;
+  width: var(--ui-icon-md);
+  height: var(--ui-icon-md);
   flex-shrink: 0;
+}
+/* Ukuran tombol: md adalah default; sm untuk toolbar/header aksi, lg untuk CTA tunggal. */
+.buttonSm {
+  min-height: var(--ui-control-sm);
+  gap: 6px;
+  padding: 4px 12px;
+}
+.buttonSm svg {
+  width: var(--ui-icon-sm);
+  height: var(--ui-icon-sm);
+}
+.pageHeading :is(.primaryButton, .secondaryButton, .dangerButton),
+.recordHeading :is(.primaryButton, .secondaryButton, .dangerButton) {
+  min-height: var(--ui-control-sm);
+  gap: 6px;
+  padding: 4px 12px;
+}
+.pageHeading :is(.primaryButton, .secondaryButton, .dangerButton) svg,
+.recordHeading :is(.primaryButton, .secondaryButton, .dangerButton) svg {
+  width: var(--ui-icon-sm);
+  height: var(--ui-icon-sm);
+}
+.buttonLg {
+  min-height: var(--ui-control-lg);
+  padding: 10px 20px;
 }
 .resultCount {
   margin: 0;
@@ -549,7 +592,7 @@
 }
 .sortHeader {
   display: inline-flex;
-  min-height: 28px;
+  min-height: var(--ui-control-sm);
   align-items: center;
   gap: 6px;
   border: 0;
@@ -851,7 +894,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: var(--ui-control-sm);
   font-size: var(--ui-text-label);
 }
 .fieldset input {
@@ -961,7 +1004,7 @@
   max-width: 170px;
 }
 .inlineButton {
-  min-height: 28px;
+  min-height: var(--ui-control-sm);
   padding: 2px 0;
 }
 .usersTable {
@@ -1070,7 +1113,7 @@
   margin-top: 10px;
 }
 .noticeActions button {
-  min-height: 28px;
+  min-height: var(--ui-control-sm);
   border: 0;
   padding: 0;
   background: transparent;
@@ -1112,7 +1155,7 @@
 }
 .actionMenu button {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--ui-control-sm);
   border: 0;
   border-radius: 6px;
   padding: 8px 10px;
@@ -1136,6 +1179,7 @@
 @media (min-width: 1024px) {
   .shell {
     padding-left: var(--sidebar-width);
+    transition: padding-left 200ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .sidebar {
     display: flex;
@@ -1144,19 +1188,25 @@
   .menuButton {
     display: none;
   }
+  .collapseButton {
+    display: inline-flex;
+  }
   .collapsed {
     --sidebar-width: 72px;
   }
   .collapsed .navText,
-  .collapsed .sidebarBrand img {
+  .collapsed .sidebarBrand .brandFull {
     display: none;
+  }
+  .collapsed .sidebarBrand .brandMark {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
   }
   .collapsed .sidebarBrand {
     justify-content: center;
     padding-inline: 12px;
-  }
-  .collapsed .sidebarBrand > button {
-    margin: 0;
   }
   .collapsed .navItem {
     justify-content: center;
@@ -1175,11 +1225,18 @@
   }
 }
 @media (max-width: 767px) {
+  .card {
+    width: calc(100% - 16px);
+    min-height: calc(100svh - 16px);
+    margin: 8px auto;
+    border-radius: 16px;
+  }
   .main {
     padding: 24px 16px;
   }
   .topbar {
     padding-inline: 16px;
+    border-radius: 16px 16px 0 0;
   }
   .workspaceName {
     display: none;
@@ -1261,10 +1318,14 @@
   .noticeActions button,
   .inlineButton,
   .fieldset label {
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .shell,
+  .sidebar {
+    transition: none;
+  }
   .shell *,
   .dialog *,
   .actionMenu * {
@@ -1360,7 +1421,7 @@
 .shell .submissionTrigger {
   font-size: 0.6875rem;
   font-weight: 600;
-  min-height: 28px;
+  min-height: var(--ui-control-sm);
   padding: 3px 7px;
   cursor: pointer;
   transition:
@@ -1369,7 +1430,7 @@
 }
 @media (pointer: coarse) {
   .shell .submissionTrigger {
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
   }
 }
 .invoiceUpload {
@@ -1403,7 +1464,7 @@
   border-right: 1px solid var(--ui-border);
 }
 .presets button {
-  min-height: 36px;
+  min-height: var(--ui-control-sm);
   padding: 7px 10px;
   border: 0;
   border-radius: 6px;
@@ -1785,7 +1846,7 @@
   .presets button,
   .dateFields input,
   .importTable input {
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
   }
 }
 
@@ -2162,11 +2223,11 @@
   .noticeActions a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
   }
   .chartData summary,
   .history summary {
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
     padding-block: 12px;
   }
 }
@@ -2279,7 +2340,7 @@
   .offerComparison a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--ui-control-sm);
   }
 }
 .submissionTrigger:hover {

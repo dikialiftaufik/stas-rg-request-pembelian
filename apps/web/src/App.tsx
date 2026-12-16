@@ -15,7 +15,13 @@ import {
   NotificationsPage,
 } from './features/dashboard/resource-pages';
 import { DashboardShell } from './features/dashboard/shell';
-import { DashboardPage, RequestsPage, UsersPage, ResearchPage } from './features/dashboard/pages';
+import {
+  DashboardPage,
+  FoodPurchasesPage,
+  RequestsPage,
+  UsersPage,
+  ResearchPage,
+} from './features/dashboard/pages';
 
 function About() {
   return (
@@ -96,6 +102,7 @@ export function App() {
         <Route element={<DashboardShell />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/food-purchases" element={<FoodPurchasesPage />} />
           <Route path="/requests/new" element={<RequestRecordPage mode="new" />} />
           <Route path="/requests/import" element={<RequestImportPage />} />
           <Route path="/requests/export" element={<RequestExportPage />} />

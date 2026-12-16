@@ -137,13 +137,11 @@ export function TableFilters<Row>({
         <PopoverContent align="start" className={styles.content} aria-label="Filter atribut tabel">
           {!column ? (
             <>
-              <label htmlFor={id + '-search'} className={styles.searchLabel}>
-                Cari atribut
-              </label>
               <div className={styles.search}>
                 <MagnifyingGlassIcon aria-hidden="true" />
                 <input
                   id={id + '-search'}
+                  aria-label="Cari atribut"
                   type="search"
                   value={search}
                   onInput={(event) => setSearch(event.currentTarget.value)}
