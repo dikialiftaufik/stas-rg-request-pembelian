@@ -344,23 +344,23 @@ export function RequestExporter({ onClose }: { onClose: () => void }) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-6">
             <div className="rounded-lg border border-slate-200 bg-white p-3">
               <span className="text-xs text-slate-500 block">Total Barang Diekspor</span>
-              <strong className="text-lg font-bold text-slate-900">
+              <strong className="text-base font-bold text-slate-900">
                 {exportableRows.length} baris
               </strong>
             </div>
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
               <span className="text-xs text-emerald-700 block">Pembelian Selesai (DONE)</span>
-              <strong className="text-lg font-bold text-emerald-800">
+              <strong className="text-base font-bold text-emerald-800">
                 {completedCount} barang
               </strong>
             </div>
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
               <span className="text-xs text-amber-700 block">Menunggu / Dalam Proses</span>
-              <strong className="text-lg font-bold text-amber-800">{pendingCount} barang</strong>
+              <strong className="text-base font-bold text-amber-800">{pendingCount} barang</strong>
             </div>
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
               <span className="text-xs text-slate-500 block">Total Nilai Barang</span>
-              <strong className="text-lg font-bold text-slate-900">
+              <strong className="text-base font-bold text-slate-900">
                 {formatMoney(totalAmount)}
               </strong>
             </div>

@@ -178,11 +178,11 @@ test('ekspor seluruh hasil lintas pagination mengikuti filter dan urutan aktif',
   page,
 }) => {
   await signIn(page);
-  await expect(page.getByRole('button', { name: 'Ekspor Excel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
   await page.goto('/requests?status=approved&sortBy=item&sortDir=asc');
   await expect(page.locator('tbody tr')).toHaveCount(5);
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Ekspor Excel' }).click();
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
   const download = await downloadEvent;
   const chunks: Uint8Array[] = [];
   for await (const chunk of await download.createReadStream()) {

@@ -62,7 +62,7 @@ Identitas menggunakan simbol lingkaran/jalur hijau dan wordmark STAS-RG yang ter
 | [logo-secondary.png](../../apps/web/src/assets/brand/logo-secondary.png) | 2172 × 724 px, PNG RGBA; wordmark horizontal 3:1        | Sidebar terbuka, drawer navigasi, dan header halaman publik, 144 × 48 CSS px. Menggantikan pengulangan logo kecil ditambah teks STAS-RG.      |
 | [logo-submark.png](../../apps/web/src/assets/brand/logo-submark.png)     | 1254 × 1254 px, PNG RGBA; simbol di atas bidang terang  | Favicon dan tanda ringkas pada signature panel login, 32 × 32 CSS px. File favicon dimuat dari HTML agar tidak menunggu bootstrap JavaScript. |
 
-**Aturan pemakaian:** pertahankan rasio asli dan `object-fit: contain`; gunakan latar yang menjaga keterbacaan; jangan stretch, crop, mengubah hue, menambahkan efek/glow, atau membentuk ulang wordmark dengan font UI. Submark sudah memuat bidang terang; jangan menganggap seluruh gambarnya transparan. Pada panel gelap, gunakan submark dengan bidang terangnya, bukan mewarnai ulang PNG. Sidebar ciut pada baseline hanya menampilkan kontrol ciut/perluas; logo tersembunyi bersama identitas panjang.
+**Aturan pemakaian:** pertahankan rasio asli dan `object-fit: contain`; gunakan latar yang menjaga keterbacaan; jangan stretch, crop, mengubah hue, menambahkan efek/glow, atau membentuk ulang wordmark dengan font UI. Submark sudah memuat bidang terang; jangan menganggap seluruh gambarnya transparan. Pada panel gelap, gunakan submark dengan bidang terangnya, bukan mewarnai ulang PNG. Sidebar ciut menampilkan `logo-primary.png` (40 × 40 CSS px) sebagai pengganti wordmark; kontrol ciut/perluas berada di topbar, bukan di sidebar.
 
 **Aturan ruang dan ukuran yang ditetapkan dokumen:** sisakan ruang bebas eksternal sedikitnya ¼ tinggi kotak logo di area pengenalan merek; pada app chrome gunakan padding container yang tersedia. Jangan mengandalkan ruang transparan di file sebagai satu-satunya jarak. Primary minimal kotak 96 px dan secondary minimal lebar 144 px pada penggunaan UI ini; ukuran ini merupakan kebijakan produk, bukan spesifikasi korporat yang diberikan pemilik merek. Untuk ikon browser, periksa keterbacaan simbol pada 16/32/48 px.
 
@@ -103,7 +103,7 @@ Desktop mendukung peninjauan tabel, impor, perbandingan harga, dan pengelolaan d
 
 ### 2.1. Visual Style & UI Design Language
 
-Gunakan panel putih pada canvas `#f3f5ef`, sidebar sedikit lebih terang, dan sage untuk penekanan lembut. Border tipis mengelompokkan informasi; shadow terutama menunjukkan overlay. Halaman kerja mendahulukan judul, konteks riset, status, dan tindakan.
+Gunakan satu card putih (radius 20 px, shadow lembut) pada canvas `#f3f5ef`; sidebar transparan di atas canvas tanpa border. Topbar (judul halaman, notifikasi, profil) berada di dalam card dan dipisahkan dari konten oleh satu garis divider tipis. Sage dipakai untuk penekanan lembut; item navigasi aktif berupa pill putih dengan shadow tipis. Halaman kerja mendahulukan judul, konteks riset, status, dan tindakan.
 
 **Aturan:** satu hierarki aksi primer untuk tugas utama dalam satu kelompok keputusan. KPI tidak menggunakan warna acak. Gradien/glassmorphism/neumorphism tidak menjadi pola visual produk. Logo mempertahankan warna aslinya; hijau UI yang lebih gelap dipakai demi keterbacaan kontrol.
 
@@ -135,7 +135,7 @@ Perhitungan pasangan solid terhadap putih: primary 6,52:1; ink 12,61:1; muted 5,
 
 ### 2.3. Typography & Numeric Hierarchy
 
-Font utama adalah Plus Jakarta Sans Variable yang dimuat lokal melalui `@fontsource-variable`; fallback `system-ui, sans-serif`. JetBrains Mono tersedia untuk konteks teknis, bukan font badan tabel operasional. Logo memakai artwork asli.
+Font utama adalah Plus Jakarta Sans Variable yang dimuat lokal melalui `@fontsource-variable`; fallback `system-ui, sans-serif`. Judul halaman di topbar memakai Bricolage Grotesque Variable (20 px, bobot 700, warna `--ui-primary`) agar berbeda dari teks biasa. JetBrains Mono tersedia untuk konteks teknis, bukan font badan tabel operasional. Logo memakai artwork asli.
 
 | Peran                     | Nilai baseline                       | Pemakaian                |
 | ------------------------- | ------------------------------------ | ------------------------ |
@@ -170,7 +170,7 @@ Breakpoint source juga mencakup 1279, 1100, 767, 639, dan 480 px untuk kebutuhan
 
 ### 2.6. Iconography & Brand Assets
 
-Gunakan Heroicons outline dengan ukuran umum 16–18 px dan alignment konsisten terhadap baseline teks; ikon navigasi mengikuti container-nya. Ikon dekoratif memakai `aria-hidden="true"`. Tombol ikon wajib memiliki nama tindakan, misalnya “Buka menu navigasi” dan “Perluas sidebar”. Jangan mengganti logo STAS-RG dengan ikon generik.
+Gunakan Heroicons outline (pengecualian: `lucide-react` untuk ikon makanan karena Heroicons tidak memilikinya) dengan ukuran umum 16–18 px dan alignment konsisten terhadap baseline teks; ikon navigasi mengikuti container-nya. Ikon dekoratif memakai `aria-hidden="true"`. Tombol ikon wajib memiliki nama tindakan, misalnya “Buka menu navigasi” dan “Perluas sidebar”. Jangan mengganti logo STAS-RG dengan ikon generik.
 
 Untuk logo, gunakan matriks §1.4. Jika nama merek sudah diberikan oleh accessible name tautan atau teks yang berdampingan, gambar dekoratif memakai `alt=""`; logo identitas mandiri memakai `alt="STAS Research Group"`. Favicon tidak menggantikan penamaan judul dokumen.
 
@@ -734,3 +734,27 @@ Gunakan TableFilters: tombol Filter → pencarian atribut berikon → editor nil
 Registry mencakup pembelian (termasuk recent), pengguna, barang RAB, preview impor/ekspor, dan tabel pendamping semua grafik. Tampilan memakai token ui-primary, ui-surface, ui-border, ui-hover, dan ui-danger; target sentuh mengikuti ui-control-height. Label, fokus, Escape dan pengembalian fokus wajib tersedia. Tombol X pembatalan berlabel nama barang; status Dibatalkan menggunakan ikon dan teks.
 
 Urutan akhir tabel pembelian: Barang, Pengaju/riset, Jenis (Pengaju), Jumlah, Total, Status, Diajukan, Invoice, No. invoice, Total invoice, Tanggal invoice, Status pelaporan, Aksi. Nilai invoice kosong tidak diganti estimasi/tanggal pengajuan. Grafik RAB memakai batang terpisah dan tabel angka dengan keterangan cakupan.
+
+## Revisi 15 Desember 2026: redesign shell
+
+- **Layout:** card tunggal berisi topbar, divider, dan konten; sidebar tanpa border; transisi lebar sidebar 200 ms (dimatikan pada reduced motion). Mobile memakai card dengan margin 8 px dan radius 16 px.
+- **Sidebar ciut:** logo-primary menggantikan wordmark; toggle ciut/perluas pindah ke topbar (desktop, mulai 1024 px).
+- **Tipografi:** judul topbar selalu "Request Pembelian" di semua halaman (nama produk, bukan nama halaman), sedangkan h1 halaman tetap hitam; judul topbar memakai Bricolage Grotesque Variable (`@fontsource-variable/bricolage-grotesque`).
+- **Navigasi:** menu Pembelian Barang dan Pembelian Makanan; lihat [ROUTES.md](ROUTES.md).
+- **Filter tabel:** kolom Cari atribut berbentuk pill (radius 999 px) dengan ikon 16 px di dalam field dan ring fokus primary.
+- **Ikon kartu dashboard:** Total dibatalkan memakai `NoSymbolIcon` (bukan X agar tidak terbaca sebagai tombol tutup); Total nilai memakai `BanknotesIcon`.
+- **Belum diverifikasi:** unit test dan E2E tidak dijalankan ulang untuk perubahan ini; selector E2E nama menu tidak berubah.
+- **Teks tombol:** Ekspor Excel pada daftar Pembelian Barang menjadi Unduh Excel. Rencana penyeragaman ukuran komponen: `plan/IMPLEMENTATION-PLAN-COMPONENT-SIZING.md` (folder `plan/` tidak di-commit).
+
+## Revisi 15 Desember 2026: skala ukuran komponen
+
+| Token                   | Nilai (pointer halus / kasar) | Dipakai untuk                                                              |
+| ----------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| `--ui-control-sm`       | 32 px / 44 px                 | Tombol header/toolbar, chip, sort header, item menu, preset, trigger kecil |
+| `--ui-control-md`       | 38 px / 44 px                 | Tombol default, input, select, tombol Filter, item navigasi                |
+| `--ui-control-lg`       | 44 px / 48 px                 | CTA tunggal (`.buttonLg`, belum dipakai)                                   |
+| `--ui-icon-sm/md/lg/xl` | 14 / 16 / 18 / 20 px          | Tombol sm / tombol md / navigasi & icon button / kartu ringkasan           |
+
+`--ui-control-height` adalah alias `--ui-control-md`. Tombol di `.pageHeading` dan `.recordHeading` otomatis sm; di luar itu gunakan `.buttonSm` untuk tombol toolbar. Jangan menulis `min-height` kontrol berangka tetap; gunakan token. Teks tombol unduh daftar: "Unduh Excel". Detail dan keputusan: `plan/IMPLEMENTATION-PLAN-COMPONENT-SIZING.md` (tidak di-commit).
+
+- **Filter tabel (15 Desember 2026):** label terlihat "Cari atribut" dihapus; field pencarian hanya memakai placeholder "Cari atribut…" dengan `aria-label="Cari atribut"` agar tetap dapat diakses.

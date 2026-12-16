@@ -41,7 +41,7 @@ test('dashboard Admin sesuai ringkasan dan bertahan setelah refresh', async ({ p
     'Rp 125,4 Jt',
   );
   await expect(page.getByRole('link', { name: 'Manajemen Pengguna' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ekspor Excel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('dialog', { name: 'Pemberitahuan Request' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
@@ -63,7 +63,7 @@ test('pencarian, filter, urutan total, dan keadaan kosong bekerja', async ({ pag
   ).toBeVisible();
   await choose(page, page.getByLabel('Filter status'), 'pending_review');
   await expect(page.getByText('Tidak ada request yang sesuai.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ekspor Excel' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toBeDisabled();
   await page.getByRole('searchbox', { name: 'Cari request' }).fill('');
   await choose(page, page.getByLabel('Filter jenis riset'), 'smart');
   await expect(page.getByRole('cell', { name: 'Oscilloscope Digital', exact: true })).toBeVisible();
@@ -126,7 +126,7 @@ test('Pengaju hanya melihat miliknya, membuat request, dan membatalkan yang masi
 }) => {
   await signIn(page, 'pengaju');
   await expect(page.getByRole('link', { name: 'Manajemen Pengguna' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Ekspor Excel' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Unduh Excel' })).toHaveCount(0);
   await expect(page.getByRole('cell', { name: 'Dr. Muhammad Hasan', exact: true })).toHaveCount(0);
   await page.goto('/users');
   await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible();
@@ -217,7 +217,7 @@ test('ekspor browser menghasilkan workbook sesuai filter aktif', async ({ page }
   await page.goto('/requests');
   await page.getByRole('searchbox', { name: 'Cari request' }).fill('Oscilloscope');
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Ekspor Excel', exact: true }).click();
+  await page.getByRole('button', { name: 'Unduh Excel', exact: true }).click();
   const download = await downloaded;
   expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
   const stream = await download.createReadStream();

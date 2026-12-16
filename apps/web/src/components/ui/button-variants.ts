@@ -14,10 +14,10 @@ export const buttonVariants = cva(
       },
       size: {
         default: 'min-h-[var(--ui-control-height)] px-4 py-2',
-        sm: 'min-h-8 px-3 py-1.5 text-xs',
+        sm: 'min-h-[var(--ui-control-sm)] px-3 py-1.5 text-xs',
         icon: 'size-[var(--ui-icon-target)] p-1.5',
-        'icon-sm': 'size-8 p-1.5',
-        'icon-lg': 'size-10 p-2',
+        'icon-sm': 'size-[var(--ui-control-sm)] p-1.5',
+        'icon-lg': 'size-[var(--ui-control-lg)] p-2',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

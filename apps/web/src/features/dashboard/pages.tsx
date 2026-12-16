@@ -10,14 +10,14 @@ import { Link, useSearchParams, useNavigate, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import Decimal from 'decimal.js';
 import {
-  ArrowTrendingUpIcon,
+  BanknotesIcon,
   CheckCircleIcon,
   ClockIcon,
   MagnifyingGlassIcon,
+  NoSymbolIcon,
   PlusIcon,
   ShoppingCartIcon,
   WalletIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useDemo } from '../demo/use-demo';
 import {
@@ -61,7 +61,7 @@ export function DashboardPage() {
         ? '—'
         : String(summaryQuery.data?.cancelledCount ?? summary.cancelled),
       note: summaryQuery.isError ? 'Ringkasan gagal dimuat' : 'Pengajuan yang dibatalkan',
-      icon: XMarkIcon,
+      icon: NoSymbolIcon,
     },
     {
       label: 'Total Request',
@@ -87,14 +87,14 @@ export function DashboardPage() {
         ? `Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(summary.value.div(1000000).toNumber())} Jt`
         : formatMoney(summary.value),
       note: 'Nilai seluruh pengajuan',
-      icon: ArrowTrendingUpIcon,
+      icon: BanknotesIcon,
     },
   ];
   return (
     <>
       <PageHeading
         title="Dashboard"
-        description={`Selamat datang, ${user.name}. Pantau Pembelian Barang riset Anda di sini.`}
+        description={`Selamat datang, ${user.name}. Pantau request pembelian Anda di sini.`}
         action={
           user.role === 'pengaju' ? (
             <Link className={styles.primaryButton} to="/requests?create=1">
@@ -150,6 +150,15 @@ export function DashboardPage() {
       <RequestList recent />
       {user.role === 'admin' && <AdminDashboardNotice />}
     </>
+  );
+}
+
+export function FoodPurchasesPage() {
+  return (
+    <PageHeading
+      title="Pembelian Makanan"
+      description="Kelola dan pantau request pembelian makanan. Fitur ini sedang disiapkan."
+    />
   );
 }
 

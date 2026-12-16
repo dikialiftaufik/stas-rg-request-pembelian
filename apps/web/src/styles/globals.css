@@ -25,8 +25,15 @@
   --ui-text-small: 0.75rem;
   --ui-text-label: 0.8125rem;
   --ui-text-title: 1.75rem;
-  --ui-control-height: 38px;
+  --ui-control-sm: 32px;
+  --ui-control-md: 38px;
+  --ui-control-lg: 44px;
+  --ui-control-height: var(--ui-control-md);
   --ui-icon-target: 32px;
+  --ui-icon-sm: 14px;
+  --ui-icon-md: 16px;
+  --ui-icon-lg: 18px;
+  --ui-icon-xl: 20px;
   --ui-shadow-overlay: 0 16px 48px rgb(24 57 47 / 18%);
   font-family: var(--font-sans);
   color-scheme: light;
@@ -80,7 +87,9 @@ textarea {
 }
 @media (pointer: coarse) {
   :root {
-    --ui-control-height: 44px;
+    --ui-control-sm: 44px;
+    --ui-control-md: 44px;
+    --ui-control-lg: 48px;
     --ui-icon-target: 44px;
   }
 }

@@ -136,10 +136,10 @@ test('invoice menyimpan nominal asli, tanggal dan kolom ekspor; warna ekspor kon
   await expect(page.getByRole('main')).toContainText('Rp 11.250.001');
   await page.goto('/requests?q=Spektrofotometer');
   const color = await page
-    .getByRole('button', { name: 'Ekspor Excel' })
+    .getByRole('button', { name: 'Unduh Excel' })
     .evaluate((element) => getComputedStyle(element).backgroundColor);
   const event = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Ekspor Excel' }).click();
+  await page.getByRole('button', { name: 'Unduh Excel' }).click();
   const path = await (await event).path();
   if (!path) throw new Error('No workbook');
   const book = new ExcelJS.Workbook();

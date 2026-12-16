@@ -20,6 +20,7 @@ URL di bawah adalah halaman React, bukan endpoint JSON. Untuk kontrak HTTP, liha
 | /requests/rab                    | Tab/daftar RAB                                                      |
 | /requests/rab/import             | Impor versi RAB server oleh Admin                                   |
 | /requests/rab/:rabId             | Detail RAB server / sumber lokal belum tersinkron                   |
+| /food-purchases                  | Pembelian Makanan; baru berisi placeholder, fitur belum tersedia    |
 | /users                           | Manajemen pengguna Admin                                            |
 | /users/new                       | Tambah akun Admin                                                   |
 | /users/:userId                   | Detail akun Admin                                                   |
@@ -49,3 +50,7 @@ State filter/sort/pagination dan rentang tanggal memakai query parameter pada UR
 Filter bertipe disimpan pada query filters.<tableId> sebagai JSON berversi. Filter lama status/research/from/to tetap dibaca, divalidasi, lalu diganti saat pengguna menerapkan filter baru. Aksi tidak menjadi atribut filter. Preview impor memakai state lokal agar draft tidak masuk URL; filter diterapkan sebelum sorting/pagination. Tabel terbaru difilter sebelum limit lima.
 
 Tabel pembelian memuat Total invoice dan Tanggal invoice; Status pelaporan tepat sebelum Aksi. Pengaju mendapat Jenis dan tombol X pembatalan miliknya yang masih pending_review. Cancelled tetap terlihat dengan badge Dibatalkan. Dashboard menggunakan query ringkasan per akun; grafik RAB/invoice memuat sumber dan cakupan.
+
+## Revisi 15 Desember 2026
+
+Menu navigasi bertambah: Pembelian Barang (`/requests`) dan Pembelian Makanan (`/food-purchases`, ikon `UtensilsCrossed` dari `lucide-react`). Halaman Pembelian Makanan baru memuat judul dan keterangan "sedang disiapkan"; belum ada data, API, atau aksi. Judul hijau di topbar selalu "Request Pembelian" di semua halaman (statis di [shell.tsx](../../apps/web/src/features/dashboard/shell.tsx)); judul halaman (h1) tetap hitam dan mengikuti halaman. Copy dashboard: "Pantau request pembelian Anda di sini."

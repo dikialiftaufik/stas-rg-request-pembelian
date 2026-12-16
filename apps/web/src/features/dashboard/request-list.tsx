@@ -171,7 +171,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
             {user.role === 'admin' ? (
               <>
                 <Link
-                  className={styles.secondaryButton}
+                  className={`${styles.secondaryButton} ${styles.buttonSm}`}
                   to={link('/requests/import')}
                   onClick={rememberScroll}
                 >
@@ -179,7 +179,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   Impor data
                 </Link>
                 <Link
-                  className={styles.secondaryButton}
+                  className={`${styles.secondaryButton} ${styles.buttonSm}`}
                   to={link(`/requests/export${research ? `?research=${research}` : ''}`)}
                   onClick={rememberScroll}
                 >
@@ -188,18 +188,18 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                 </Link>
                 <button
                   type="button"
-                  className={styles.primaryButton}
+                  className={`${styles.primaryButton} ${styles.buttonSm}`}
                   disabled={exporting || filtered.length === 0}
                   aria-busy={exporting}
                   onClick={() => void exportRows()}
                 >
                   <ArrowDownTrayIcon aria-hidden="true" />
-                  {exporting ? 'Mengekspor…' : 'Ekspor Excel'}
+                  {exporting ? 'Mengunduh…' : 'Unduh Excel'}
                 </button>
               </>
             ) : (
               <Link
-                className={styles.primaryButton}
+                className={`${styles.primaryButton} ${styles.buttonSm}`}
                 to={link('/requests/new')}
                 onClick={rememberScroll}
               >
