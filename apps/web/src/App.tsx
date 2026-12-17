@@ -1,3 +1,4 @@
+import { FoodPurchaseDetailPage } from './features/food-purchases/food-purchase-detail';
 import { FoodPurchaseFormPage } from './features/food-purchases/food-purchase-form';
 import { RequestImportPage } from './features/dashboard/request-import';
 import { RequestExportPage } from './features/dashboard/request-export';
@@ -104,6 +105,7 @@ export function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/requests" element={<RequestsPage />} />
           <Route path="/food-purchases" element={<FoodPurchasesPage />} />
+          <Route path="/food-purchases/:foodId" element={<FoodPurchaseDetailPage />} />
           <Route path="/food-purchases/new" element={<FoodPurchaseFormPage mode="new" />} />
           <Route
             path="/food-purchases/:foodId/edit"

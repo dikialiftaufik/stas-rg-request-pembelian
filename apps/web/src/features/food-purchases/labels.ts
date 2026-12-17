@@ -39,3 +39,15 @@ export function projectNames(
 
 export const canCancelFood = (status: FoodStatus) => status === 'pending_review';
 export const cancelFoodHint = 'Hanya pengajuan yang menunggu persetujuan yang dapat dibatalkan';
+
+export const formatDateTime = (value: string) =>
+  `${new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date(value))} WIB`;
+
+export const formatFileSize = (bytes: number) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
+    : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
