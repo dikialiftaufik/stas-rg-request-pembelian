@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import Decimal from 'decimal.js';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { FieldGroup } from '@/components/ui/field';
+import { MoneyInput } from '@/components/ui/money-input';
 import { Link } from 'react-router';
 import { useUnsavedChanges, useRecordNavigation, rememberScroll } from './record-navigation';
 import { fieldAttributes } from './form-utils';
@@ -36,6 +37,7 @@ export function InvoiceContent({ request }: { request: DemoRequest }) {
     register,
     handleSubmit,
     reset,
+    control,
     formState: { errors, isDirty },
   } = useForm<InvoiceValues>({
     resolver: zodResolver(formSchema),
@@ -246,13 +248,22 @@ export function InvoiceContent({ request }: { request: DemoRequest }) {
             </Field>
             <div className={styles.formGrid}>
               <Field id="invoice-amount" label="Total invoice (Rp)" error={errors.amount?.message}>
-                <input
-                  {...register('amount')}
-                  {...fieldAttributes('invoice-amount', errors.amount?.message)}
-                  inputMode="decimal"
-                  placeholder="Contoh: 1250000"
-                  disabled={busy}
-                  required
+                <Controller
+                  control={control}
+                  name="amount"
+                  render={({ field }) => (
+                    <MoneyInput
+                      {...fieldAttributes('invoice-amount', errors.amount?.message)}
+                      name={field.name}
+                      ref={field.ref}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      onBlur={field.onBlur}
+                      placeholder="Contoh: 1.250.000"
+                      disabled={busy}
+                      required
+                    />
+                  )}
                 />
               </Field>
               <Field id="invoice-date" label="Tanggal invoice" error={errors.invoiceDate?.message}>

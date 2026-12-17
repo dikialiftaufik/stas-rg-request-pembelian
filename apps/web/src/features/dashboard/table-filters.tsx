@@ -9,8 +9,9 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MoneyInput } from '@/components/ui/money-input';
 import { filterOperators, validRule } from './table-filtering';
-import type { FilterColumn, FilterRule } from './table-filtering';
+import type { FilterColumn, FilterRule, FilterType } from './table-filtering';
 import styles from './table-filters.module.css';
 
 const labels = new Map<FilterRule['op'], string>(
@@ -214,38 +215,24 @@ export function TableFilters<Row>({
                 ) : (
                   <>
                     <label htmlFor={id + '-value'}>{op === 'between' ? 'Dari' : 'Nilai'}</label>
-                    <input
+                    <FilterValueInput
                       id={id + '-value'}
-                      type={column.type === 'date' ? 'date' : 'text'}
-                      inputMode={
-                        column.type === 'money'
-                          ? 'decimal'
-                          : column.type === 'number'
-                            ? 'numeric'
-                            : 'text'
-                      }
+                      type={column.type}
                       value={value}
-                      onInput={(event) => setValue(event.currentTarget.value)}
-                      aria-invalid={validation ? 'true' : 'false'}
-                      aria-describedby={validation ? id + '-error' : undefined}
+                      onValueChange={setValue}
+                      invalid={!!validation}
+                      describedBy={validation ? id + '-error' : undefined}
                     />
                     {op === 'between' && (
                       <>
                         <label htmlFor={id + '-upper'}>Sampai</label>
-                        <input
+                        <FilterValueInput
                           id={id + '-upper'}
-                          type={column.type === 'date' ? 'date' : 'text'}
-                          inputMode={
-                            column.type === 'money'
-                              ? 'decimal'
-                              : column.type === 'number'
-                                ? 'numeric'
-                                : 'text'
-                          }
+                          type={column.type}
                           value={upper}
-                          onInput={(event) => setUpper(event.currentTarget.value)}
-                          aria-invalid={validation ? 'true' : 'false'}
-                          aria-describedby={validation ? id + '-error' : undefined}
+                          onValueChange={setUpper}
+                          invalid={!!validation}
+                          describedBy={validation ? id + '-error' : undefined}
                         />
                       </>
                     )}
@@ -320,5 +307,45 @@ export function TableFilters<Row>({
         {rules.length} filter aktif
       </span>
     </div>
+  );
+}
+
+// Kolom nominal/jumlah memakai input berformat; nilai yang disimpan di filter tetap string kanonik.
+function FilterValueInput({
+  id,
+  type,
+  value,
+  onValueChange,
+  invalid,
+  describedBy,
+}: {
+  id: string;
+  type: FilterType;
+  value: string;
+  onValueChange: (value: string) => void;
+  invalid: boolean;
+  describedBy: string | undefined;
+}) {
+  if (type === 'money' || type === 'number') {
+    return (
+      <MoneyInput
+        id={id}
+        maxFractionDigits={type === 'money' ? 2 : 0}
+        value={value}
+        onValueChange={onValueChange}
+        aria-invalid={invalid ? 'true' : 'false'}
+        aria-describedby={describedBy}
+      />
+    );
+  }
+  return (
+    <input
+      id={id}
+      type={type === 'date' ? 'date' : 'text'}
+      value={value}
+      onInput={(event) => onValueChange(event.currentTarget.value)}
+      aria-invalid={invalid ? 'true' : 'false'}
+      aria-describedby={describedBy}
+    />
   );
 }

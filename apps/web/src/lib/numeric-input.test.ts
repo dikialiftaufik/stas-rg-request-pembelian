@@ -45,6 +45,11 @@ describe('formatMoneyValue', () => {
   it('mengembalikan string kosong untuk nilai kosong', () => {
     expect(formatMoneyValue('')).toBe('');
   });
+
+  it('mengembalikan teks apa adanya bila bukan angka kanonik (mis. sel CSV tidak valid)', () => {
+    expect(formatMoneyValue('abc')).toBe('abc');
+    expect(formatMoneyValue('1.250.000,50')).toBe('1.250.000,50');
+  });
 });
 
 describe('parseIntegerInput', () => {

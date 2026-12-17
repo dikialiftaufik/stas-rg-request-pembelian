@@ -41,7 +41,9 @@ export function parseMoneyInput(
 // Menampilkan nilai kanonik dari server/form; ".00" yang seluruhnya nol disembunyikan.
 export function formatMoneyValue(canonical: string): string {
   if (canonical === '') return '';
-  const [integer = '', fraction = ''] = canonical.split('.');
+  // Teks yang bukan angka kanonik (mis. sel CSV tidak valid) ditampilkan apa adanya agar tidak crash.
+  const [integer = '', fraction = '', ...extra] = canonical.split('.');
+  if (extra.length > 0 || !/^\d+$/.test(integer) || !/^\d*$/.test(fraction)) return canonical;
   const trimmed = fraction.replace(/0+$/, '');
   return groupThousands(integer) + (trimmed ? `,${trimmed}` : '');
 }
