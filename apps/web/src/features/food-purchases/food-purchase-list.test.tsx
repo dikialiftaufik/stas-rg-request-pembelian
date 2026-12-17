@@ -20,6 +20,13 @@ async function renderList(role: 'admin' | 'pengaju', search = '') {
 }
 
 describe('halaman daftar Pembelian Makanan', () => {
+  it('memberi tahu bahwa data masih contoh dan tidak disimpan di server', async () => {
+    await renderList('pengaju');
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Data contoh: pengajuan belum disimpan di server.',
+    );
+  });
+
   it('Pengaju melihat tombol Buat pengajuan dan tidak melihat kolom Pengaju', async () => {
     await renderList('pengaju');
     expect(await screen.findByRole('link', { name: /Buat pengajuan/ })).toHaveAttribute(

@@ -1,3 +1,5 @@
+import { clientEnvironment } from '@/lib/environment';
+import foodStyles from '../food-purchases/food-purchases.module.css';
 import { FoodPurchaseList } from '../food-purchases/food-purchase-list';
 import { TableFilters } from './table-filters';
 import { useTableFilters } from './use-table-filters';
@@ -166,6 +168,11 @@ export function FoodPurchasesPage() {
             : 'Ajukan pagu makan dan snack untuk lembur, rapat, atau pengujian.'
         }
       />
+      {clientEnvironment.mockFoodPurchases && (
+        <p className={foodStyles.notice} role="note">
+          Data contoh: pengajuan belum disimpan di server.
+        </p>
+      )}
       <FoodPurchaseList />
     </>
   );

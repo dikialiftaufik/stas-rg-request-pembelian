@@ -13,9 +13,14 @@ async function bootstrap() {
   if (import.meta.env.DEV && clientEnvironment.enableMocks) {
     const { worker } = await import('./mocks/browser');
     await worker.start({ onUnhandledFrame: 'bypass' });
-  } else if (import.meta.env.DEV && clientEnvironment.mockFoodPurchases) {
-    const { foodOnlyWorker } = await import('./mocks/browser');
-    await foodOnlyWorker.start({ onUnhandledFrame: 'bypass' });
+  } else if (clientEnvironment.mockFoodPurchases) {
+    // Juga di produksi: Pembelian Makanan belum punya backend. Gagal start tidak boleh memblokir aplikasi.
+    try {
+      const { foodOnlyWorker } = await import('./mocks/browser');
+      await foodOnlyWorker.start({ onUnhandledFrame: 'bypass', quiet: true });
+    } catch {
+      /* Aplikasi tetap dimuat; halaman Pembelian Makanan akan menampilkan galat muat. */
+    }
   }
 
   const root = document.getElementById('root');

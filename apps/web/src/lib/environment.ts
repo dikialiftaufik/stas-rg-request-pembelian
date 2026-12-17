@@ -17,8 +17,9 @@ const environmentSchema = z.object({
       }
     }, 'API harus berupa path relatif, HTTPS, atau HTTP localhost.'),
   VITE_ENABLE_MOCKS: z.enum(['true', 'false']).default('false'),
-  // Server tiruan khusus Pembelian Makanan selama backend belum ada; tidak menyentuh endpoint lain.
-  VITE_MOCK_FOOD_PURCHASES: z.enum(['true', 'false']).default('false'),
+  // Server tiruan khusus Pembelian Makanan selama backend belum ada (dev dan produksi);
+  // tidak menyentuh endpoint lain. Set 'false' begitu backend tersedia.
+  VITE_MOCK_FOOD_PURCHASES: z.enum(['true', 'false']).default('true'),
 });
 
 export function parseClientEnvironment(values: Record<string, unknown>) {

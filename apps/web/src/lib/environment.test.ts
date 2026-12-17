@@ -7,14 +7,14 @@ describe('konfigurasi public frontend', () => {
     expect(parseClientEnvironment({})).toEqual({
       apiBaseUrl: '/api/v1',
       enableMocks: false,
-      mockFoodPurchases: false,
+      mockFoodPurchases: true,
     });
   });
   it('mengaktifkan mock hanya dengan nilai true yang eksplisit', () => {
     expect(parseClientEnvironment({ VITE_ENABLE_MOCKS: 'true' }).enableMocks).toBe(true);
     expect(parseClientEnvironment({ VITE_ENABLE_MOCKS: 'false' }).enableMocks).toBe(false);
   });
-  it('mock Pembelian Makanan hanya menyala dengan nilai true yang eksplisit', () => {
+  it('mock Pembelian Makanan menyala secara bawaan dan hanya mati dengan false yang eksplisit', () => {
     expect(parseClientEnvironment({ VITE_MOCK_FOOD_PURCHASES: 'true' }).mockFoodPurchases).toBe(
       true,
     );
