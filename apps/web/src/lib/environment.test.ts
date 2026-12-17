@@ -4,11 +4,24 @@ import { cn } from './utils';
 
 describe('konfigurasi public frontend', () => {
   it('menggunakan default yang tidak menyimpan secret dan tidak menyalakan mock', () => {
-    expect(parseClientEnvironment({})).toEqual({ apiBaseUrl: '/api/v1', enableMocks: false });
+    expect(parseClientEnvironment({})).toEqual({
+      apiBaseUrl: '/api/v1',
+      enableMocks: false,
+      mockFoodPurchases: false,
+    });
   });
   it('mengaktifkan mock hanya dengan nilai true yang eksplisit', () => {
     expect(parseClientEnvironment({ VITE_ENABLE_MOCKS: 'true' }).enableMocks).toBe(true);
     expect(parseClientEnvironment({ VITE_ENABLE_MOCKS: 'false' }).enableMocks).toBe(false);
+  });
+  it('mock Pembelian Makanan hanya menyala dengan nilai true yang eksplisit', () => {
+    expect(parseClientEnvironment({ VITE_MOCK_FOOD_PURCHASES: 'true' }).mockFoodPurchases).toBe(
+      true,
+    );
+    expect(parseClientEnvironment({ VITE_MOCK_FOOD_PURCHASES: 'false' }).mockFoodPurchases).toBe(
+      false,
+    );
+    expect(() => parseClientEnvironment({ VITE_MOCK_FOOD_PURCHASES: 'ya' })).toThrow();
   });
   it.each([
     'https://api.example.test/api/v1',

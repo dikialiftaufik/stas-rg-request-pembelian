@@ -13,6 +13,9 @@ async function bootstrap() {
   if (import.meta.env.DEV && clientEnvironment.enableMocks) {
     const { worker } = await import('./mocks/browser');
     await worker.start({ onUnhandledFrame: 'bypass' });
+  } else if (import.meta.env.DEV && clientEnvironment.mockFoodPurchases) {
+    const { foodOnlyWorker } = await import('./mocks/browser');
+    await foodOnlyWorker.start({ onUnhandledFrame: 'bypass' });
   }
 
   const root = document.getElementById('root');

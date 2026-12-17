@@ -456,8 +456,22 @@ export function FoodPurchaseFormPage({ mode }: { mode: 'new' | 'edit' }) {
     return (
       <FormMessage title="Form belum dapat dibuka">
         <p className={dashboard.formError} role="alert">
-          Kebijakan pagu atau daftar project gagal dimuat. Muat ulang halaman untuk mencoba lagi.
+          {[policy.error, research.error].some(
+            (error) => error instanceof ApiError && error.status === 404,
+          )
+            ? 'Fitur Pembelian Makanan belum tersedia di server.'
+            : 'Kebijakan pagu atau daftar project gagal dimuat.'}
         </p>
+        <button
+          type="button"
+          className={dashboard.secondaryButton}
+          onClick={() => {
+            void policy.refetch();
+            void research.refetch();
+          }}
+        >
+          Coba lagi
+        </button>
       </FormMessage>
     );
   }

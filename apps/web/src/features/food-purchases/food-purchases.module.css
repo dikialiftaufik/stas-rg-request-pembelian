@@ -262,3 +262,32 @@
     align-items: stretch;
   }
 }
+
+/* Tab status daftar */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--ui-border);
+  padding: 12px 16px;
+}
+.tab {
+  min-height: var(--ui-control-sm);
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  padding: 4px 12px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: var(--ui-text-label);
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--ui-hover);
+}
+.tab[aria-pressed='true'] {
+  border-color: var(--ui-primary);
+  background: var(--ui-sage);
+  color: var(--ui-primary);
+  font-weight: 600;
+}

@@ -51,6 +51,19 @@ describe('splitPastedNames', () => {
 });
 
 describe('form pengajuan makanan', () => {
+  it('menjelaskan fitur belum tersedia saat kebijakan 404 dan menawarkan Coba lagi', async () => {
+    apiServer.use(
+      http.get('*/api/v1/food-purchases/policy', () =>
+        HttpResponse.json({ message: 'Not Found' }, { status: 404 }),
+      ),
+    );
+    await renderForm();
+    expect(
+      await screen.findByText('Fitur Pembelian Makanan belum tersedia di server.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeVisible();
+  });
+
   it('Admin tidak diberi form pembuatan maupun edit, hanya penjelasan', async () => {
     await renderForm('/food-purchases/new', 'admin');
     expect(

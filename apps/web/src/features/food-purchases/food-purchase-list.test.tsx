@@ -31,13 +31,44 @@ describe('halaman daftar Pembelian Makanan', () => {
     expect(within(table).getByRole('columnheader', { name: /Total pagu/ })).toBeVisible();
   });
 
-  it('Admin tidak melihat Buat pengajuan tetapi melihat kolom Pengaju dan semua baris', async () => {
+  it('Admin membuka antrean Perlu ditinjau dengan tombol Tinjau, tanpa Buat pengajuan', async () => {
     await renderList('admin');
     await screen.findByRole('table');
     expect(screen.queryByRole('link', { name: /Buat pengajuan/ })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Pengaju/ })).toBeVisible();
-    expect(screen.getByText(/dari 6 data/)).toBeVisible();
-    expect(screen.getAllByText('Perlu ditinjau').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /^Perlu ditinjau \(2\)/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByText(/dari 2 data/)).toBeVisible();
+    expect(screen.getAllByRole('link', { name: /^Tinjau / })).toHaveLength(2);
+  });
+
+  it('Admin dapat berpindah ke Semua dan melihat seluruh pengajuan', async () => {
+    const user = userEvent.setup();
+    await renderList('admin');
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: /^Semua \(6\)/ }));
+    expect(await screen.findByText(/dari 6 data/)).toBeVisible();
+  });
+
+  it('Pengaju membuka tab Semua dan tidak melihat tombol Tinjau', async () => {
+    await renderList('pengaju');
+    await screen.findByRole('table');
+    expect(screen.getByRole('button', { name: /^Semua \(5\)/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('link', { name: /^Tinjau / })).not.toBeInTheDocument();
+  });
+
+  it('tab status menyaring baris dan menghitung jumlahnya', async () => {
+    const user = userEvent.setup();
+    await renderList('pengaju', '?size=20');
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: /^Ditolak \(1\)/ }));
+    expect(await screen.findByText('Rapat evaluasi bulanan')).toBeVisible();
+    expect(screen.queryByText('Pengujian prototipe rompi cerdas')).not.toBeInTheDocument();
   });
 
   it('tidak pernah menampilkan nomor rekening lengkap, hanya yang dimasking', async () => {
@@ -89,7 +120,31 @@ describe('halaman daftar Pembelian Makanan', () => {
       ),
     );
     await renderList('pengaju');
-    expect(await screen.findByText('Belum ada pengajuan yang sesuai.')).toBeVisible();
+    expect(await screen.findByText('Belum ada pengajuan.')).toBeVisible();
+    expect(screen.getByRole('link', { name: /Buat pengajuan pertama/ })).toBeVisible();
+  });
+
+  it('Admin tanpa antrean melihat penjelasan, bukan ajakan membuat pengajuan', async () => {
+    apiServer.use(
+      http.get('*/api/v1/food-purchases', () =>
+        HttpResponse.json({ data: [], meta: { total: 0 } }),
+      ),
+    );
+    await renderList('admin');
+    expect(await screen.findByText('Belum ada pengajuan masuk.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Buat pengajuan/ })).not.toBeInTheDocument();
+  });
+
+  it('menjelaskan bahwa fitur belum tersedia di server saat endpoint 404', async () => {
+    apiServer.use(
+      http.get('*/api/v1/food-purchases', () =>
+        HttpResponse.json({ message: 'Not Found' }, { status: 404 }),
+      ),
+    );
+    await renderList('pengaju');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Fitur Pembelian Makanan belum tersedia di server.',
+    );
   });
 
   it('menampilkan galat dengan tombol Coba lagi yang memuat ulang', async () => {
@@ -106,7 +161,7 @@ describe('halaman daftar Pembelian Makanan', () => {
     await renderList('pengaju');
     expect(await screen.findByRole('alert')).toHaveTextContent('Daftar pengajuan gagal dimuat.');
     await user.click(screen.getByRole('button', { name: 'Coba lagi' }));
-    expect(await screen.findByText('Belum ada pengajuan yang sesuai.')).toBeVisible();
+    expect(await screen.findByText('Belum ada pengajuan.')).toBeVisible();
   });
 
   it('menahan tabel di dalam wrapper agar halaman tidak melebar karena agenda panjang', async () => {

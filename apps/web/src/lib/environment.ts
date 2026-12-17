@@ -17,11 +17,17 @@ const environmentSchema = z.object({
       }
     }, 'API harus berupa path relatif, HTTPS, atau HTTP localhost.'),
   VITE_ENABLE_MOCKS: z.enum(['true', 'false']).default('false'),
+  // Server tiruan khusus Pembelian Makanan selama backend belum ada; tidak menyentuh endpoint lain.
+  VITE_MOCK_FOOD_PURCHASES: z.enum(['true', 'false']).default('false'),
 });
 
 export function parseClientEnvironment(values: Record<string, unknown>) {
   const parsed = environmentSchema.parse(values);
-  return { apiBaseUrl: parsed.VITE_API_BASE_URL, enableMocks: parsed.VITE_ENABLE_MOCKS === 'true' };
+  return {
+    apiBaseUrl: parsed.VITE_API_BASE_URL,
+    enableMocks: parsed.VITE_ENABLE_MOCKS === 'true',
+    mockFoodPurchases: parsed.VITE_MOCK_FOOD_PURCHASES === 'true',
+  };
 }
 
 export const clientEnvironment = parseClientEnvironment(import.meta.env);

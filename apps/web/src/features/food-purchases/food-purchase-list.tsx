@@ -23,10 +23,26 @@ import {
   foodPaymentLabels,
   projectNames,
 } from './labels';
-import type { FoodPurchaseSummary } from './schema';
+import type { FoodPurchaseSummary, FoodStatus } from './schema';
 import { foodFilterColumns, foodSortKeys, foodSortText } from './table-filter-definitions';
 import type { FoodSortKey } from './table-filter-definitions';
 import { useFoodPurchaseMutations, useFoodPurchases } from './use-food-purchases';
+
+type TabValue = 'all' | FoodStatus;
+const tabDefinitions: ReadonlyArray<{ value: TabValue; requester: string; admin: string }> = [
+  { value: 'all', requester: 'Semua', admin: 'Semua' },
+  { value: 'pending_review', requester: 'Menunggu persetujuan', admin: 'Perlu ditinjau' },
+  { value: 'approved', requester: 'Disetujui', admin: 'Disetujui' },
+  { value: 'completed', requester: 'Selesai', admin: 'Selesai' },
+  { value: 'rejected', requester: 'Ditolak', admin: 'Ditolak' },
+  { value: 'cancelled', requester: 'Dibatalkan', admin: 'Dibatalkan' },
+];
+// Admin membuka antrean kerja lebih dulu; Pengaju melihat semua pengajuannya.
+const requesterTabs = tabDefinitions.map((tab) => ({ value: tab.value, label: tab.requester }));
+const adminTabs = [
+  ...tabDefinitions.filter((tab) => tab.value === 'pending_review'),
+  ...tabDefinitions.filter((tab) => tab.value !== 'pending_review'),
+].map((tab) => ({ value: tab.value, label: tab.admin }));
 
 const uniqueBy = (items: Array<{ id: string; name: string }>) => [
   ...new Map(items.map((item) => [item.id, item])).values(),
@@ -63,11 +79,22 @@ export function FoodPurchaseList() {
   if (!user) return null;
   const isAdmin = user.role === 'admin';
 
+  const tabs = isAdmin ? adminTabs : requesterTabs;
+  const requestedTab = params.get('tab');
+  const activeTab = tabs.some((tab) => tab.value === requestedTab)
+    ? (requestedTab as TabValue)
+    : isAdmin
+      ? 'pending_review'
+      : 'all';
+  const countFor = (value: TabValue) =>
+    value === 'all' ? all.length : all.filter((item) => item.status === value).length;
+
   const search = (params.get('q') ?? '').toLocaleLowerCase('id').trim();
   const sort = readSort<FoodSortKey>(params, foodSortKeys, 'eventDate', 'desc');
   const filtered = sortRows(
     tableFilters
       .filter(all)
+      .filter((item) => activeTab === 'all' || item.status === activeTab)
       .filter((item) =>
         `${item.agenda} ${item.owner.name} ${projectNames(item)}`
           .toLocaleLowerCase('id')
@@ -132,9 +159,19 @@ export function FoodPurchaseList() {
             </Link>
           )}
         </div>
-        {isAdmin && (
-          <p className={dashboard.tableHint}>Tinjau pengajuan berstatus Menunggu persetujuan.</p>
-        )}
+        <div className={styles.tabs} role="group" aria-label="Filter status pengajuan">
+          {tabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              className={styles.tab}
+              aria-pressed={activeTab === tab.value}
+              onClick={() => update('tab', tab.value)}
+            >
+              {tab.label} ({countFor(tab.value)})
+            </button>
+          ))}
+        </div>
         <div
           className={dashboard.tableWrap}
           tabIndex={0}
@@ -148,7 +185,9 @@ export function FoodPurchaseList() {
           ) : query.isError ? (
             <div className={styles.stateBox}>
               <p className={dashboard.formError} role="alert">
-                Daftar pengajuan gagal dimuat.
+                {query.error instanceof ApiError && query.error.status === 404
+                  ? 'Fitur Pembelian Makanan belum tersedia di server.'
+                  : 'Daftar pengajuan gagal dimuat.'}
               </p>
               <button
                 type="button"
@@ -217,54 +256,58 @@ export function FoodPurchaseList() {
                         </td>
                         <td>
                           <div className={dashboard.rowActions}>
-                            <Link
-                              className={dashboard.iconButton}
-                              aria-label={`Lihat ${item.agenda}`}
-                              title="Lihat detail"
-                              to={link(`/food-purchases/${item.id}`)}
-                              onClick={rememberScroll}
-                            >
-                              <EyeIcon aria-hidden="true" />
-                            </Link>
-                            {!isAdmin && (
-                              <button
-                                type="button"
-                                className={dashboard.iconButton}
-                                aria-label={`Batalkan pengajuan ${item.agenda}`}
-                                title={cancellable ? 'Batalkan pengajuan' : cancelFoodHint}
-                                disabled={!cancellable}
-                                onClick={() => setCancelling(item)}
+                            {isAdmin && item.status === 'pending_review' ? (
+                              <Link
+                                className={`${dashboard.primaryButton} ${dashboard.buttonSm}`}
+                                aria-label={`Tinjau ${item.agenda}`}
+                                to={link(`/food-purchases/${item.id}`)}
+                                onClick={rememberScroll}
                               >
-                                <XMarkIcon aria-hidden="true" />
-                              </button>
+                                Tinjau
+                              </Link>
+                            ) : (
+                              <Link
+                                className={dashboard.iconButton}
+                                aria-label={`Lihat ${item.agenda}`}
+                                title="Lihat detail"
+                                to={link(`/food-purchases/${item.id}`)}
+                                onClick={rememberScroll}
+                              >
+                                <EyeIcon aria-hidden="true" />
+                              </Link>
                             )}
-                            <ActionMenu
-                              label={`Aksi ${item.agenda}`}
-                              items={
-                                isAdmin
-                                  ? [
-                                      {
-                                        label: 'Tinjau pengajuan',
-                                        to: link(`/food-purchases/${item.id}`),
-                                      },
-                                    ]
-                                  : [
-                                      {
-                                        label: `Edit ${item.agenda}`,
-                                        to: link(`/food-purchases/${item.id}/edit`),
-                                        disabled: !cancellable,
-                                        hint: 'Hanya pengajuan yang menunggu persetujuan yang dapat diedit',
-                                      },
-                                      {
-                                        label: `Batalkan ${item.agenda}`,
-                                        danger: true,
-                                        disabled: !cancellable,
-                                        hint: cancelFoodHint,
-                                        onSelect: () => setCancelling(item),
-                                      },
-                                    ]
-                              }
-                            />
+                            {!isAdmin && (
+                              <>
+                                <button
+                                  type="button"
+                                  className={dashboard.iconButton}
+                                  aria-label={`Batalkan pengajuan ${item.agenda}`}
+                                  title={cancellable ? 'Batalkan pengajuan' : cancelFoodHint}
+                                  disabled={!cancellable}
+                                  onClick={() => setCancelling(item)}
+                                >
+                                  <XMarkIcon aria-hidden="true" />
+                                </button>
+                                <ActionMenu
+                                  label={`Aksi ${item.agenda}`}
+                                  items={[
+                                    {
+                                      label: `Edit ${item.agenda}`,
+                                      to: link(`/food-purchases/${item.id}/edit`),
+                                      disabled: !cancellable,
+                                      hint: 'Hanya pengajuan yang menunggu persetujuan yang dapat diedit',
+                                    },
+                                    {
+                                      label: `Batalkan ${item.agenda}`,
+                                      danger: true,
+                                      disabled: !cancellable,
+                                      hint: cancelFoodHint,
+                                      onSelect: () => setCancelling(item),
+                                    },
+                                  ]}
+                                />
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -274,11 +317,36 @@ export function FoodPurchaseList() {
               </table>
               {rows.length === 0 && (
                 <div className={dashboard.empty}>
-                  <strong>Belum ada pengajuan yang sesuai.</strong>
-                  <p>
-                    Coba ubah pencarian atau filter
-                    {isAdmin ? ' untuk melihat pengajuan lain.' : ', atau buat pengajuan baru.'}
-                  </p>
+                  {all.length === 0 ? (
+                    isAdmin ? (
+                      <>
+                        <strong>Belum ada pengajuan masuk.</strong>
+                        <p>Pengajuan dari Pengaju akan muncul di sini untuk ditinjau.</p>
+                      </>
+                    ) : (
+                      <>
+                        <strong>Belum ada pengajuan.</strong>
+                        <p>Ajukan pagu makan dan snack untuk kegiatan project Anda.</p>
+                        <Link
+                          className={`${dashboard.primaryButton} ${dashboard.buttonSm}`}
+                          to={link('/food-purchases/new')}
+                        >
+                          <PlusIcon aria-hidden="true" />
+                          Buat pengajuan pertama
+                        </Link>
+                      </>
+                    )
+                  ) : isAdmin && activeTab === 'pending_review' && !search ? (
+                    <>
+                      <strong>Tidak ada pengajuan yang menunggu tinjauan.</strong>
+                      <p>Pilih tab lain untuk melihat pengajuan yang sudah diproses.</p>
+                    </>
+                  ) : (
+                    <>
+                      <strong>Belum ada pengajuan yang sesuai.</strong>
+                      <p>Coba ubah pencarian, filter, atau tab status.</p>
+                    </>
+                  )}
                 </div>
               )}
             </>
