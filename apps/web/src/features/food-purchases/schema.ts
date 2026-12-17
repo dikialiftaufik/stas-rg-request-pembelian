@@ -17,7 +17,10 @@ export type FoodPaymentMethod = z.infer<typeof foodPaymentMethodSchema>;
 
 export const MAX_PARTICIPANTS = 100;
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
-const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Gunakan format jam HH:mm.');
+const timeSchema = z
+  .string()
+  .min(1, 'Jam wajib diisi.')
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Gunakan format jam HH:mm.');
 
 // ---------- Respons server ----------
 
@@ -122,7 +125,10 @@ const foodFormShape = z.object({
     .trim()
     .min(1, 'Nama atau agenda kegiatan wajib diisi.')
     .max(200, 'Agenda maksimal 200 karakter.'),
-  eventDate: z.iso.date('Tanggal kegiatan tidak valid.'),
+  eventDate: z
+    .string()
+    .min(1, 'Tanggal kegiatan wajib diisi.')
+    .pipe(z.iso.date('Tanggal kegiatan tidak valid.')),
   startTime: timeSchema,
   endTime: timeSchema,
   participants: z
