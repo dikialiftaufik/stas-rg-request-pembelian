@@ -1,20 +1,13 @@
 import { forwardRef, useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type {
-  FocusEvent,
-  InputHTMLAttributes,
-  KeyboardEvent,
-  MouseEvent,
-  FormEvent,
-} from 'react';
+import type { FocusEvent, InputHTMLAttributes, KeyboardEvent, MouseEvent, FormEvent } from 'react';
 import { caretAfterFormat } from '@/lib/numeric-input';
 
 // Inti bersama untuk MoneyInput dan IntegerInput: input teks (bukan type=number) yang
 // memformat tampilannya sendiri, menjaga kursor, dan hanya melaporkan nilai kanonik.
-export interface NumericTextInputProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
-  > {
+export interface NumericTextInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
+> {
   inputMode: 'numeric' | 'decimal';
   /** Tampilan untuk nilai saat ini, dipakai ketika nilai berubah dari luar. */
   formattedValue: string;
@@ -103,7 +96,10 @@ export const NumericTextInput = forwardRef<HTMLInputElement, NumericTextInputPro
       if (start === null || start !== end) return;
       if (event.key === 'Backspace' && start > 0 && display.charAt(start - 1) === '.') {
         event.preventDefault();
-        apply(display.slice(0, Math.max(start - 2, 0)) + display.slice(start), Math.max(start - 2, 0));
+        apply(
+          display.slice(0, Math.max(start - 2, 0)) + display.slice(start),
+          Math.max(start - 2, 0),
+        );
       } else if (event.key === 'Delete' && display.charAt(start) === '.') {
         event.preventDefault();
         apply(display.slice(0, start) + display.slice(start + 2), start);

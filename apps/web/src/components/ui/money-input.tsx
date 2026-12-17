@@ -3,11 +3,10 @@ import type { InputHTMLAttributes } from 'react';
 import { formatMoneyValue, parseMoneyInput } from '@/lib/numeric-input';
 import { NumericTextInput } from './numeric-text-input';
 
-export interface MoneyInputProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
-  > {
+export interface MoneyInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
+> {
   /** Nilai kanonik: '1250000' atau '1250000.5'; string kosong berarti belum diisi. */
   value: string;
   onValueChange: (canonical: string) => void;

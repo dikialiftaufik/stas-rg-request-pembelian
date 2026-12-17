@@ -3,11 +3,10 @@ import type { InputHTMLAttributes } from 'react';
 import { parseIntegerInput } from '@/lib/numeric-input';
 import { NumericTextInput } from './numeric-text-input';
 
-export interface IntegerInputProps
-  extends Omit<
-    InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
-  > {
+export interface IntegerInputProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'defaultValue' | 'onChange' | 'type' | 'inputMode'
+> {
   /** null berarti kosong (bukan 0). */
   value: number | null;
   onValueChange: (value: number | null) => void;
