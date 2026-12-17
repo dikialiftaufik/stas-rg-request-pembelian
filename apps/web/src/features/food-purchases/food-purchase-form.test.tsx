@@ -51,6 +51,22 @@ describe('splitPastedNames', () => {
 });
 
 describe('form pengajuan makanan', () => {
+  it('Admin tidak diberi form pembuatan maupun edit, hanya penjelasan', async () => {
+    await renderForm('/food-purchases/new', 'admin');
+    expect(
+      await screen.findByText(/Hanya Pengaju yang dapat membuat atau mengedit pengajuan/),
+    ).toBeVisible();
+    expect(screen.queryByLabelText('Agenda kegiatan')).not.toBeInTheDocument();
+  });
+
+  it('Admin yang membuka rute edit juga hanya melihat penjelasan', async () => {
+    await renderForm('/food-purchases/food-1/edit', 'admin');
+    expect(
+      await screen.findByText(/Hanya Pengaju yang dapat membuat atau mengedit pengajuan/),
+    ).toBeVisible();
+    expect(screen.queryByLabelText('Agenda kegiatan')).not.toBeInTheDocument();
+  });
+
   it('jumlah makan dan snack mengikuti jumlah peserta sampai diubah manual', async () => {
     const user = userEvent.setup();
     await renderForm();

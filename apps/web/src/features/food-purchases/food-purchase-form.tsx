@@ -430,6 +430,20 @@ export function FoodPurchaseFormPage({ mode }: { mode: 'new' | 'edit' }) {
     queryFn: () => fetchResearchTypesApi(),
   });
   const detail = useFoodPurchase(mode === 'edit' ? foodId : undefined);
+  const { user } = useDemo();
+  if (user?.role === 'admin') {
+    return (
+      <FormMessage title="Form tidak tersedia">
+        <p>
+          Hanya Pengaju yang dapat membuat atau mengedit pengajuan. Admin meninjau pengajuan dari
+          halaman detail.{' '}
+          <Link className={dashboard.textLink} to="/food-purchases">
+            Kembali ke daftar
+          </Link>
+        </p>
+      </FormMessage>
+    );
+  }
   const loading = policy.isPending || research.isPending || (mode === 'edit' && detail.isPending);
   if (loading) {
     return (
