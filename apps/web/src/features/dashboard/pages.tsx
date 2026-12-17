@@ -1,3 +1,4 @@
+import { FoodPurchaseList } from '../food-purchases/food-purchase-list';
 import { TableFilters } from './table-filters';
 import { useTableFilters } from './use-table-filters';
 import { userFilterColumns } from './table-filter-definitions';
@@ -154,11 +155,19 @@ export function DashboardPage() {
 }
 
 export function FoodPurchasesPage() {
+  const { user } = useDemo();
   return (
-    <PageHeading
-      title="Pembelian Makanan"
-      description="Kelola dan pantau request pembelian makanan. Fitur ini sedang disiapkan."
-    />
+    <>
+      <PageHeading
+        title="Pembelian Makanan"
+        description={
+          user?.role === 'admin'
+            ? 'Tinjau dan setujui pengajuan pagu makan seluruh riset.'
+            : 'Ajukan pagu makan dan snack untuk lembur, rapat, atau pengujian.'
+        }
+      />
+      <FoodPurchaseList />
+    </>
   );
 }
 

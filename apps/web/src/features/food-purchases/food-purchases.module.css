@@ -1,0 +1,37 @@
+/* Hanya kelas yang tidak ada di dashboard.module.css; warna, jarak, dan radius memakai token --ui-*. */
+.activity {
+  display: grid;
+  gap: 4px;
+  min-width: 220px;
+  max-width: 360px;
+}
+.activity strong {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.activity small,
+.subline {
+  color: var(--ui-muted);
+  font-size: var(--ui-text-label);
+}
+.clamp {
+  display: -webkit-box;
+  max-width: 220px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cell {
+  display: grid;
+  gap: 4px;
+}
+.reviewNote {
+  margin-top: 4px;
+}
+.stateBox {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 24px 16px;
+}
