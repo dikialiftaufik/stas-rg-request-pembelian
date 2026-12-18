@@ -18,6 +18,9 @@ export const foodCategoryLabels = {
   other: 'Lainnya',
 } as const;
 
+const categoryLabelMap = new Map<string, string>(Object.entries(foodCategoryLabels));
+export const foodCategoryLabel = (category: string) => categoryLabelMap.get(category) ?? category;
+
 export const foodPaymentLabels: Record<FoodPaymentMethod, string> = {
   reimburse: 'Reimburse',
   admin_purchase: 'Lewat admin',

@@ -104,6 +104,19 @@ export const foodPolicyResponseSchema = z.object({ data: foodPolicySchema });
 
 // ---------- Isian form ----------
 
+// Link invoice dan dokumentasi dilampirkan saat pengajuan dibuat (bukan setelah disetujui).
+export const invoiceUrlSchema = z
+  .string()
+  .trim()
+  .min(1, 'Link invoice wajib diisi.')
+  .refine((value) => {
+    try {
+      return new URL(value).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'Gunakan tautan HTTPS, misalnya link folder OneDrive.');
+
 const foodFormShape = z.object({
   researchIds: z.array(z.string()).min(1, 'Pilih minimal satu project.'),
   otherProjectName: z.string().trim().max(100, 'Nama project lain maksimal 100 karakter.'),
@@ -149,12 +162,29 @@ const foodFormShape = z.object({
   accountHolder: z.string().trim().max(150, 'Nama pemilik maksimal 150 karakter.'),
   menuDetail: z.string().trim().max(1000, 'Pilihan menu maksimal 1.000 karakter.'),
   notes: z.string().trim().max(200, 'Catatan maksimal 200 karakter.'),
+  invoiceUrl: invoiceUrlSchema,
+  // Berkas PDF dokumentasi; diunggah setelah pengajuan tersimpan.
+  documentation: z.custom<File | null>((value) => value === null || value instanceof File),
 });
 
 export type FoodFormValues = z.infer<typeof foodFormShape>;
 
-export function createFoodFormSchema(policy: FoodPolicy) {
+export function createFoodFormSchema(
+  policy: FoodPolicy,
+  options: { hasDocumentation?: boolean } = {},
+) {
   return foodFormShape.superRefine((values, context) => {
+    if (values.documentation) {
+      const problem = validatePdfFile(values.documentation);
+      if (problem) context.addIssue({ code: 'custom', path: ['documentation'], message: problem });
+    } else if (!options.hasDocumentation) {
+      context.addIssue({
+        code: 'custom',
+        path: ['documentation'],
+        message: 'Unggah dokumentasi dalam bentuk PDF.',
+      });
+    }
+
     const seen = new Set<string>();
     values.participants.forEach((participant, index) => {
       const key = participant.name.trim().toLowerCase();
@@ -257,6 +287,7 @@ const payloadBase = {
   mealCount: z.number().int().nonnegative(),
   snackCount: z.number().int().nonnegative(),
   notes: z.string(),
+  invoiceUrl: z.string().min(1),
 };
 
 export const foodPurchasePayloadSchema = z.discriminatedUnion('paymentMethod', [
@@ -292,6 +323,7 @@ export function toFoodPurchasePayload(values: FoodFormValues): FoodPurchasePaylo
     mealCount: values.mealCount,
     snackCount: values.snackCount,
     notes: values.notes.trim(),
+    invoiceUrl: values.invoiceUrl.trim(),
   };
   return values.paymentMethod === 'reimburse'
     ? {
@@ -306,19 +338,7 @@ export function toFoodPurchasePayload(values: FoodFormValues): FoodPurchasePaylo
 
 // ---------- Penutupan ----------
 
-export const foodClosingSchema = z.object({
-  invoiceUrl: z
-    .string()
-    .trim()
-    .min(1, 'Link invoice wajib diisi.')
-    .refine((value) => {
-      try {
-        return new URL(value).protocol === 'https:';
-      } catch {
-        return false;
-      }
-    }, 'Gunakan tautan HTTPS, misalnya link folder OneDrive.'),
-});
+export const foodClosingSchema = z.object({ invoiceUrl: invoiceUrlSchema });
 
 export function validatePdfFile(file: File): string | null {
   if (file.type !== 'application/pdf') return 'Dokumentasi harus berupa file PDF.';

@@ -156,9 +156,7 @@ function DetailBody({ detail }: { detail: FoodPurchaseDetail }) {
           ]}
         />
       </RecordCard>
-      {(detail.status === 'approved' || detail.status === 'completed') && (
-        <ClosingCard detail={detail} canEdit={!isAdmin} />
-      )}
+      <ClosingCard detail={detail} canEdit={!isAdmin} />
       {cancelling && (
         <ConfirmDialog
           title="Batalkan pengajuan"

@@ -27,7 +27,7 @@ export function ClosingCard({ detail, canEdit }: { detail: FoodPurchaseDetail; c
   const [saved, setSaved] = useState(false);
   const [fileError, setFileError] = useState('');
   const [openError, setOpenError] = useState('');
-  const editable = canEdit && detail.status === 'approved';
+  const editable = canEdit && ['pending_review', 'approved'].includes(detail.status);
   const {
     register,
     handleSubmit,
@@ -74,7 +74,7 @@ export function ClosingCard({ detail, canEdit }: { detail: FoodPurchaseDetail; c
   return (
     <RecordCard
       title="Penutupan"
-      description="Lengkapi link invoice dan dokumentasi (PDF dengan minimal 4 foto) agar Admin dapat menyelesaikan pengajuan."
+      description="Link invoice dan dokumentasi (PDF dengan minimal 4 foto) dilampirkan saat mengajukan; ubah di sini bila perlu."
     >
       <div className={styles.formStack}>
         {editable ? (

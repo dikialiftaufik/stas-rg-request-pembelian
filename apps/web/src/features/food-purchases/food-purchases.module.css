@@ -1,13 +1,30 @@
 /* Hanya kelas yang tidak ada di dashboard.module.css; warna, jarak, dan radius memakai token --ui-*. */
+/* Lebar sel diatur di <td> (bukan di dalam) agar tidak bentrok dengan max-width tabel bersama
+   dan teks tidak meluap ke kolom Project. */
+.table td.agendaCell {
+  width: 300px;
+  min-width: 260px;
+  max-width: 300px;
+  padding-right: 24px;
+}
+.table td.projectCell {
+  width: 180px;
+  min-width: 160px;
+  max-width: 220px;
+}
 .activity {
   display: grid;
+  min-width: 0;
   gap: 4px;
-  min-width: 220px;
-  max-width: 360px;
 }
 .activity strong {
-  overflow-wrap: anywhere;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: break-word;
   font-weight: 600;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 .activity small,
 .subline {
@@ -16,7 +33,6 @@
 }
 .clamp {
   display: -webkit-box;
-  max-width: 220px;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -113,7 +129,7 @@
   cursor: pointer;
 }
 .radioCard input {
-  grid-row: 1 / span 2;
+  grid-row: 1;
   width: 16px;
   height: 16px;
   margin-top: 3px;
@@ -300,4 +316,260 @@
   background: var(--ui-sage);
   color: var(--ui-ink);
   font-size: var(--ui-text-label);
+}
+
+/* Baris hasil di atas tabel: jumlah data (kiri) dan pemilih jumlah baris (kanan). */
+.resultBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--ui-border);
+  padding: 8px 16px;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-label);
+}
+
+/* Baris pencarian + Filter + Tampilkan dalam satu baris */
+.filters {
+  flex-wrap: nowrap;
+}
+@media (max-width: 720px) {
+  .filters {
+    flex-wrap: wrap;
+  }
+}
+/* Project dan Project lain sejajar horizontal */
+.projectRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .projectRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Jenis pengajuan: tiap jenis punya warna berbeda */
+.categoryList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.categoryChoice,
+.categoryBadge {
+  --cat-bg: #eef1f4;
+  --cat-fg: #3b4652;
+  --cat-border: #b9c2cc;
+}
+.categoryChoice[data-category='overtime'],
+.categoryBadge[data-category='overtime'] {
+  --cat-bg: #fdf0d8;
+  --cat-fg: #7a4b00;
+  --cat-border: #e0a93c;
+}
+.categoryChoice[data-category='meeting'],
+.categoryBadge[data-category='meeting'] {
+  --cat-bg: #e1ecfb;
+  --cat-fg: #1d4b8f;
+  --cat-border: #6f9be0;
+}
+.categoryChoice[data-category='testing_reporting'],
+.categoryBadge[data-category='testing_reporting'] {
+  --cat-bg: #ece5fa;
+  --cat-fg: #4f2d99;
+  --cat-border: #a58be0;
+}
+.categoryChoice[data-category='other'],
+.categoryBadge[data-category='other'] {
+  --cat-bg: #d9f2f0;
+  --cat-fg: #0b5560;
+  --cat-border: #4db6bd;
+}
+.categoryChoice {
+  display: inline-flex;
+  min-height: var(--ui-control-height);
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--cat-border);
+  border-radius: 999px;
+  padding: 6px 16px;
+  background: var(--ui-surface);
+  color: var(--cat-fg);
+  cursor: pointer;
+}
+.categoryChoice:hover {
+  background: var(--cat-bg);
+}
+.categoryChoice input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  accent-color: var(--cat-fg);
+}
+.categoryChoice:has(input:checked) {
+  background: var(--cat-bg);
+  font-weight: 600;
+}
+.categoryChoice:has(input:focus-visible) {
+  outline: 2px solid var(--cat-fg);
+  outline-offset: 2px;
+}
+.categoryBadge {
+  display: inline-block;
+  border: 1px solid var(--cat-border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--cat-bg);
+  color: var(--cat-fg);
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Ringkasan menempel di kolom samping agar tombol kirim selalu terlihat tanpa scroll */
+.stickySummary {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+}
+/* Batal (sekunder) di kiri, aksi utama di kanan dan lebih lebar; urutan DOM = urutan visual. */
+.summaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 16px;
+}
+/* Selektor lebih spesifik daripada .recordAside .primaryButton (lebar 100% + margin atas). */
+.stickySummary .summaryActions > :is(a, button) {
+  width: auto;
+  margin-top: 0;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.stickySummary .summaryActions > :is(a):first-child {
+  flex: 0 0 auto;
+}
+.stickySummary .summaryActions > :is(button) {
+  flex: 1 1 140px;
+}
+/* Daftar peserta memakai tampilan input yang sama dengan field lain, dengan sudut membulat */
+.participantRow input {
+  display: block;
+  width: 100%;
+  min-height: var(--ui-control-height);
+  border: 1px solid #b8c7b3;
+  border-radius: var(--ui-radius-sm);
+  padding: 8px 12px;
+  background: white;
+  color: var(--ui-ink);
+  font: inherit;
+  line-height: 1.5;
+}
+.participantRow input[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+/* Chip project mengikuti panjang nama, bukan kolom tetap */
+.checkList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.checkItem {
+  width: fit-content;
+  max-width: 100%;
+}
+
+/* Tanggal + jam mulai – selesai tampil sebagai satu kolom input */
+.scheduleGroup {
+  display: flex;
+  max-width: 440px;
+  align-items: center;
+  border: 1px solid #b8c7b3;
+  border-radius: var(--ui-radius-sm);
+  background: white;
+}
+.scheduleGroup:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.scheduleGroup[data-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+.scheduleGroup .scheduleDate {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: var(--ui-radius-sm) 0 0 var(--ui-radius-sm);
+  background: transparent;
+}
+.scheduleGroup .scheduleTime {
+  width: 64px;
+  min-height: var(--ui-control-height);
+  flex: none;
+  border: 0;
+  border-radius: 0;
+  padding: 8px;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: center;
+}
+.scheduleGroup .scheduleTime:last-child {
+  border-radius: 0 var(--ui-radius-sm) var(--ui-radius-sm) 0;
+}
+.scheduleGroup .scheduleDate + .scheduleTime {
+  border-left: 1px solid var(--ui-border);
+}
+.scheduleGroup .scheduleDash {
+  flex: none;
+  color: var(--ui-muted);
+}
+.scheduleGroup input:focus-visible,
+.scheduleGroup button:focus-visible {
+  outline: none;
+}
+
+/* Hanya satu project: ditampilkan sebagai teks, tanpa checkbox */
+.projectStatic {
+  display: inline-block;
+  max-width: 100%;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  padding: 8px 12px;
+  background: var(--ui-sage);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Dokumentasi di form */
+.fieldLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--ui-text-label);
+  font-weight: 600;
+}
+.fileInput {
+  display: block;
+  width: 100%;
+  min-height: var(--ui-control-height);
+  border: 1px solid #b8c7b3;
+  border-radius: var(--ui-radius-sm);
+  padding: 6px 10px;
+  background: white;
+  font: inherit;
+}
+.fileInput[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+.selectedFile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
 }

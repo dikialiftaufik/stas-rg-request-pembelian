@@ -38,44 +38,33 @@ describe('halaman daftar Pembelian Makanan', () => {
     expect(within(table).getByRole('columnheader', { name: /Total pagu/ })).toBeVisible();
   });
 
-  it('Admin membuka antrean Perlu ditinjau dengan tombol Tinjau, tanpa Buat pengajuan', async () => {
+  it('Admin melihat semua pengajuan, tombol Tinjau hanya untuk yang menunggu, tanpa Buat pengajuan', async () => {
     await renderList('admin');
     await screen.findByRole('table');
     expect(screen.queryByRole('link', { name: /Buat pengajuan/ })).not.toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Pengaju/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Perlu ditinjau \(2\)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByText(/dari 2 data/)).toBeVisible();
+    expect(screen.getByText(/dari 6 data/)).toBeVisible();
     expect(screen.getAllByRole('link', { name: /^Tinjau / })).toHaveLength(2);
+    expect(screen.queryByText('Perlu ditinjau')).not.toBeInTheDocument();
   });
 
-  it('Admin dapat berpindah ke Semua dan melihat seluruh pengajuan', async () => {
-    const user = userEvent.setup();
-    await renderList('admin');
-    await screen.findByRole('table');
-    await user.click(screen.getByRole('button', { name: /^Semua \(6\)/ }));
-    expect(await screen.findByText(/dari 6 data/)).toBeVisible();
-  });
-
-  it('Pengaju membuka tab Semua dan tidak melihat tombol Tinjau', async () => {
+  it('Pengaju tidak melihat tombol Tinjau', async () => {
     await renderList('pengaju');
     await screen.findByRole('table');
-    expect(screen.getByRole('button', { name: /^Semua \(5\)/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
     expect(screen.queryByRole('link', { name: /^Tinjau / })).not.toBeInTheDocument();
   });
 
-  it('tab status menyaring baris dan menghitung jumlahnya', async () => {
-    const user = userEvent.setup();
-    await renderList('pengaju', '?size=20');
+  it('pencarian, Filter, dan Tampilkan berada dalam satu baris; tanpa tab status', async () => {
+    await renderList('pengaju');
     await screen.findByRole('table');
-    await user.click(screen.getByRole('button', { name: /^Ditolak \(1\)/ }));
-    expect(await screen.findByText('Rapat evaluasi bulanan')).toBeVisible();
-    expect(screen.queryByText('Pengujian prototipe rompi cerdas')).not.toBeInTheDocument();
+    const row = screen
+      .getByRole('searchbox', { name: 'Cari pengajuan' })
+      .closest('div')!.parentElement!;
+    expect(within(row).getByRole('button', { name: /Filter/ })).toBeVisible();
+    expect(within(row).getByText('Tampilkan')).toBeVisible();
+    expect(
+      screen.queryByRole('group', { name: 'Filter status pengajuan' }),
+    ).not.toBeInTheDocument();
   });
 
   it('tidak pernah menampilkan nomor rekening lengkap, hanya yang dimasking', async () => {

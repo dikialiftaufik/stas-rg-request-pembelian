@@ -79,18 +79,18 @@ bila berbeda dari server → **409** `Data sudah berubah. Muat ulang halaman unt
 
 ## Endpoint
 
-| Metode | Path                                | Peran           | Isi / hasil                                                                            |
-| ------ | ----------------------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| GET    | `/food-purchases/policy`            | Semua sesi      | Kebijakan di atas                                                                      |
-| GET    | `/food-purchases`                   | Semua sesi      | `{ data: Summary[], meta: { total } }`; Pengaju hanya miliknya                         |
-| GET    | `/food-purchases/:id`               | Pemilik / Admin | `{ data: Detail }`; 404 bila tidak ada atau bukan milik Pengaju                        |
-| POST   | `/food-purchases`                   | Pengaju         | Body = Payload; **201** `{ data: Detail }` status `pending_review`, `revision` 0       |
-| PATCH  | `/food-purchases/:id`               | Pemilik         | Payload + `revision`; hanya saat `pending_review` (selain itu 409)                     |
-| POST   | `/food-purchases/:id/cancel`        | Pemilik         | `{ revision }`; hanya saat `pending_review`                                            |
-| POST   | `/food-purchases/:id/status`        | Admin           | `{ status: approved\|rejected\|completed, reason?, revision }`                         |
-| PATCH  | `/food-purchases/:id/invoice-link`  | Pemilik         | `{ invoiceUrl, revision }`; hanya saat `approved`; URL harus `https:`                  |
-| PUT    | `/food-purchases/:id/documentation` | Pemilik         | `multipart/form-data`, field `file`; hanya saat `approved`; PDF ≤ 10 MB (MIME dan isi) |
-| GET    | `/food-purchases/:id/documentation` | Pemilik / Admin | Berkas PDF (`application/pdf`); 404 bila belum ada                                     |
+| Metode | Path                                | Peran           | Isi / hasil                                                                                                         |
+| ------ | ----------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/food-purchases/policy`            | Semua sesi      | Kebijakan di atas                                                                                                   |
+| GET    | `/food-purchases`                   | Semua sesi      | `{ data: Summary[], meta: { total } }`; Pengaju hanya miliknya                                                      |
+| GET    | `/food-purchases/:id`               | Pemilik / Admin | `{ data: Detail }`; 404 bila tidak ada atau bukan milik Pengaju                                                     |
+| POST   | `/food-purchases`                   | Pengaju         | Body = Payload (memuat `invoiceUrl`, wajib https); **201** `{ data: Detail }` status `pending_review`, `revision` 0 |
+| PATCH  | `/food-purchases/:id`               | Pemilik         | Payload + `revision`; hanya saat `pending_review` (selain itu 409)                                                  |
+| POST   | `/food-purchases/:id/cancel`        | Pemilik         | `{ revision }`; hanya saat `pending_review`                                                                         |
+| POST   | `/food-purchases/:id/status`        | Admin           | `{ status: approved\|rejected\|completed, reason?, revision }`                                                      |
+| PATCH  | `/food-purchases/:id/invoice-link`  | Pemilik         | `{ invoiceUrl, revision }`; saat `pending_review` atau `approved`; URL harus `https:`                               |
+| PUT    | `/food-purchases/:id/documentation` | Pemilik         | `multipart/form-data`, field `file`; saat `pending_review` atau `approved`; PDF ≤ 10 MB (MIME dan isi)              |
+| GET    | `/food-purchases/:id/documentation` | Pemilik / Admin | Berkas PDF (`application/pdf`); 404 bila belum ada                                                                  |
 
 Rute statis (`/policy`) harus didaftarkan **sebelum** `/:id`.
 
@@ -120,3 +120,10 @@ Nomor rekening penuh **hanya** muncul di Detail; jangan dimasukkan ke log, dafta
    Bila data besar, tambahkan parameter `page`, `pageSize`, `q`, `sortBy`, `sortDir` dan filter bertipe seperti modul request.
 5. **Penyimpanan PDF** (lokasi, retensi, pemindaian virus) dan apakah "minimal 4 foto" divalidasi di server.
 6. **Notifikasi** kepada Admin/Pengaju pada perubahan status belum dirancang.
+
+## Revisi 17 Desember 2026: invoice dan dokumentasi dilampirkan saat mengajukan
+
+- Payload `POST`/`PATCH /food-purchases` kini memuat `invoiceUrl` (wajib, `https:`). Frontend mewajibkan link invoice dan PDF dokumentasi saat mengajukan, **sebelum** Admin menyetujui.
+- Frontend mengirim PDF lewat `PUT /food-purchases/:id/documentation` **setelah** `POST`/`PATCH` berhasil (dua permintaan terpisah, tidak atomik). Backend perlu mengizinkan unggah dan perubahan link invoice sejak `pending_review`, dan menyimpan PDF sebelum atau sesudah persetujuan tanpa mengubah statusnya. Bila unggahan gagal, pengajuan tetap tersimpan dan Pengaju mengunggah ulang dari halaman detail.
+- Aturan `approved` → `completed` tidak berubah: invoice dan dokumentasi harus lengkap.
+- Pertanyaan terbuka: apakah backend menolak `POST` tanpa dokumentasi (satu permintaan `multipart` yang atomik) atau tetap menerima dua langkah di atas.

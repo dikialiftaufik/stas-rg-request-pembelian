@@ -29,6 +29,8 @@ const valid: FoodFormValues = {
   accountHolder: '',
   menuDetail: '10x Nasi Box Ayam Bakar',
   notes: '',
+  invoiceUrl: 'https://1drv.ms/f/contoh',
+  documentation: new File(['%PDF-1.4'], 'dokumentasi.pdf', { type: 'application/pdf' }),
 };
 
 const schema = createFoodFormSchema(foodPolicy);

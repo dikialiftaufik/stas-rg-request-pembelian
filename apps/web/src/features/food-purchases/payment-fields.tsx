@@ -22,7 +22,6 @@ export function PaymentFields() {
               {...register('paymentMethod')}
             />
             <span>Reimburse</span>
-            <small>Dibayar sendiri dulu, diganti setelah disetujui.</small>
           </label>
           <label htmlFor="food-payment-admin" className={styles.radioCard}>
             <input
@@ -32,7 +31,6 @@ export function PaymentFields() {
               {...register('paymentMethod')}
             />
             <span>Pembelian lewat admin</span>
-            <small>Admin yang membelikan menu dan tempat pilihan Anda.</small>
           </label>
         </div>
       </fieldset>

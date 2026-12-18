@@ -312,6 +312,7 @@ function applyPayload(payload: FoodPurchasePayload, projects: Map<string, string
     accountHolder: payload.paymentMethod === 'reimburse' ? payload.accountHolder : null,
     menuDetail: payload.paymentMethod === 'admin_purchase' ? payload.menuDetail : null,
     notes: payload.notes,
+    invoiceUrl: payload.invoiceUrl,
   } satisfies Partial<FoodPurchaseDetail>;
 }
 
@@ -372,7 +373,6 @@ export const foodPurchaseHandlers = [
         id: `food-${String(counter)}`,
         owner: { id: actor.id, name: actor.name },
         ...applyPayload(checked.payload, await researchNames()),
-        invoiceUrl: '',
         documentation: null,
         rejectionReason: null,
         status: 'pending_review',
@@ -393,8 +393,11 @@ export const foodPurchaseHandlers = [
       if (actor.role !== 'pengaju') return fail(403, 'Hanya Pengaju yang mengisi link invoice.');
       const body = (await request.json()) as { revision?: number; invoiceUrl?: string };
       if (body.revision !== record.detail.revision) return fail(409, STALE);
-      if (record.detail.status !== 'approved') {
-        return fail(409, 'Link invoice hanya dapat diisi setelah pengajuan disetujui.');
+      if (!['pending_review', 'approved'].includes(record.detail.status)) {
+        return fail(
+          409,
+          'Link invoice hanya dapat diubah saat menunggu persetujuan atau disetujui.',
+        );
       }
       const parsed = foodClosingSchema.safeParse({ invoiceUrl: body.invoiceUrl });
       if (!parsed.success) return fail(400, parsed.error.issues[0]?.message ?? 'Link tidak valid.');
@@ -478,8 +481,11 @@ export const foodPurchaseHandlers = [
       const record = findVisible(params, actor);
       if (!record) return fail(404, 'Pengajuan tidak ditemukan.');
       if (actor.role !== 'pengaju') return fail(403, 'Hanya Pengaju yang mengunggah dokumentasi.');
-      if (record.detail.status !== 'approved') {
-        return fail(409, 'Dokumentasi hanya dapat diunggah setelah pengajuan disetujui.');
+      if (!['pending_review', 'approved'].includes(record.detail.status)) {
+        return fail(
+          409,
+          'Dokumentasi hanya dapat diunggah saat menunggu persetujuan atau disetujui.',
+        );
       }
       const file = (await request.formData()).get('file');
       if (!(file instanceof Blob)) return fail(400, 'File dokumentasi wajib diunggah.');

@@ -114,9 +114,9 @@ describe('halaman detail pengajuan makanan', () => {
     expect(finish).toHaveAccessibleDescription('Link invoice dan dokumentasi belum lengkap.');
   });
 
-  it('kartu Penutupan tidak muncul sebelum pengajuan disetujui', async () => {
+  it('kartu Penutupan (link invoice dan dokumentasi) tampil sejak pengajuan menunggu persetujuan', async () => {
     await renderDetail('food-1');
-    expect(screen.queryByRole('heading', { name: 'Penutupan' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Penutupan' })).toBeVisible();
   });
 
   it('menolak link invoice non-HTTPS', async () => {

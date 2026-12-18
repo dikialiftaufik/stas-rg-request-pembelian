@@ -35,6 +35,8 @@ const form: FoodFormValues = {
   accountHolder: 'Pengaju Demo',
   menuDetail: '',
   notes: '',
+  invoiceUrl: 'https://1drv.ms/f/contoh',
+  documentation: null,
 };
 
 describe('klien API Pembelian Makanan', () => {

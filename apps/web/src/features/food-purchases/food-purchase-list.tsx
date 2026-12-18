@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { EyeIcon, MagnifyingGlassIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { Badge } from '@/components/ui/badge';
 import { ApiError } from '@/lib/api-client';
 import { ActionMenu } from '../dashboard/action-menu';
 import { rememberScroll, useRecordNavigation } from '../dashboard/record-navigation';
-import { ConfirmDialog, Pagination } from '../dashboard/shared';
+import { ConfirmDialog, PageSizeControl, Pagination } from '../dashboard/shared';
 import { SortHeader } from '../dashboard/sort-header';
 import { TableFilters } from '../dashboard/table-filters';
 import { collator, readSort, sortParams } from '../dashboard/table-sorting';
@@ -15,34 +14,13 @@ import { formatDate, formatMoney } from '../demo/model';
 import { useDemo } from '../demo/use-demo';
 import dashboard from '../dashboard/dashboard.module.css';
 import styles from './food-purchases.module.css';
+import { CategoryBadge } from './category-choice';
 import { FoodStatusBadge } from './food-status-badge';
-import {
-  cancelFoodHint,
-  canCancelFood,
-  categoryLabel,
-  foodPaymentLabels,
-  projectNames,
-} from './labels';
-import type { FoodPurchaseSummary, FoodStatus } from './schema';
+import { cancelFoodHint, canCancelFood, foodPaymentLabels, projectNames } from './labels';
+import type { FoodPurchaseSummary } from './schema';
 import { foodFilterColumns, foodSortKeys, foodSortText } from './table-filter-definitions';
 import type { FoodSortKey } from './table-filter-definitions';
 import { useFoodPurchaseMutations, useFoodPurchases } from './use-food-purchases';
-
-type TabValue = 'all' | FoodStatus;
-const tabDefinitions: ReadonlyArray<{ value: TabValue; requester: string; admin: string }> = [
-  { value: 'all', requester: 'Semua', admin: 'Semua' },
-  { value: 'pending_review', requester: 'Menunggu persetujuan', admin: 'Perlu ditinjau' },
-  { value: 'approved', requester: 'Disetujui', admin: 'Disetujui' },
-  { value: 'completed', requester: 'Selesai', admin: 'Selesai' },
-  { value: 'rejected', requester: 'Ditolak', admin: 'Ditolak' },
-  { value: 'cancelled', requester: 'Dibatalkan', admin: 'Dibatalkan' },
-];
-// Admin membuka antrean kerja lebih dulu; Pengaju melihat semua pengajuannya.
-const requesterTabs = tabDefinitions.map((tab) => ({ value: tab.value, label: tab.requester }));
-const adminTabs = [
-  ...tabDefinitions.filter((tab) => tab.value === 'pending_review'),
-  ...tabDefinitions.filter((tab) => tab.value !== 'pending_review'),
-].map((tab) => ({ value: tab.value, label: tab.admin }));
 
 const uniqueBy = (items: Array<{ id: string; name: string }>) => [
   ...new Map(items.map((item) => [item.id, item])).values(),
@@ -79,22 +57,11 @@ export function FoodPurchaseList() {
   if (!user) return null;
   const isAdmin = user.role === 'admin';
 
-  const tabs = isAdmin ? adminTabs : requesterTabs;
-  const requestedTab = params.get('tab');
-  const activeTab = tabs.some((tab) => tab.value === requestedTab)
-    ? (requestedTab as TabValue)
-    : isAdmin
-      ? 'pending_review'
-      : 'all';
-  const countFor = (value: TabValue) =>
-    value === 'all' ? all.length : all.filter((item) => item.status === value).length;
-
   const search = (params.get('q') ?? '').toLocaleLowerCase('id').trim();
   const sort = readSort<FoodSortKey>(params, foodSortKeys, 'eventDate', 'desc');
   const filtered = sortRows(
     tableFilters
       .filter(all)
-      .filter((item) => activeTab === 'all' || item.status === activeTab)
       .filter((item) =>
         `${item.agenda} ${item.owner.name} ${projectNames(item)}`
           .toLocaleLowerCase('id')
@@ -148,6 +115,10 @@ export function FoodPurchaseList() {
             />
           </div>
           <TableFilters {...tableFilters} />
+          <PageSizeControl
+            pageSize={pageSize}
+            onPageSize={(value) => update('size', String(value))}
+          />
           {!isAdmin && (
             <Link
               className={`${dashboard.primaryButton} ${dashboard.buttonSm}`}
@@ -158,19 +129,6 @@ export function FoodPurchaseList() {
               Buat pengajuan
             </Link>
           )}
-        </div>
-        <div className={styles.tabs} role="group" aria-label="Filter status pengajuan">
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              className={styles.tab}
-              aria-pressed={activeTab === tab.value}
-              onClick={() => update('tab', tab.value)}
-            >
-              {tab.label} ({countFor(tab.value)})
-            </button>
-          ))}
         </div>
         <div
           className={dashboard.tableWrap}
@@ -199,7 +157,7 @@ export function FoodPurchaseList() {
             </div>
           ) : (
             <>
-              <table className={dashboard.table}>
+              <table className={`${dashboard.table} ${styles.table}`}>
                 <caption className="sr-only">
                   Daftar pengajuan makanan sesuai hak akses pengguna
                 </caption>
@@ -221,20 +179,22 @@ export function FoodPurchaseList() {
                     const cancellable = canCancelFood(item.status);
                     return (
                       <tr key={item.id}>
-                        <td>
+                        <td className={styles.agendaCell}>
                           <div className={styles.activity}>
-                            <strong>{item.agenda}</strong>
+                            <strong title={item.agenda}>{item.agenda}</strong>
                             <small>
                               {formatDate(item.eventDate)} · {item.startTime}–{item.endTime}
                             </small>
                           </div>
                         </td>
-                        <td>
-                          <span className={styles.clamp}>{projectNames(item)}</span>
+                        <td className={styles.projectCell}>
+                          <span className={styles.clamp} title={projectNames(item)}>
+                            {projectNames(item)}
+                          </span>
                         </td>
                         {isAdmin && <td>{item.owner.name}</td>}
                         <td>
-                          <Badge variant="secondary">{categoryLabel(item)}</Badge>
+                          <CategoryBadge item={item} />
                         </td>
                         <td className={dashboard.money}>{item.participantCount}</td>
                         <td className={dashboard.money}>{formatMoney(item.grandTotal)}</td>
@@ -248,11 +208,6 @@ export function FoodPurchaseList() {
                         </td>
                         <td>
                           <FoodStatusBadge status={item.status} />
-                          {isAdmin && item.status === 'pending_review' && (
-                            <div className={styles.reviewNote}>
-                              <Badge variant="secondary">Perlu ditinjau</Badge>
-                            </div>
-                          )}
                         </td>
                         <td>
                           <div className={dashboard.rowActions}>
@@ -336,7 +291,7 @@ export function FoodPurchaseList() {
                         </Link>
                       </>
                     )
-                  ) : isAdmin && activeTab === 'pending_review' && !search ? (
+                  ) : isAdmin && !search ? (
                     <>
                       <strong>Tidak ada pengajuan yang menunggu tinjauan.</strong>
                       <p>Pilih tab lain untuk melihat pengajuan yang sudah diproses.</p>
@@ -358,6 +313,7 @@ export function FoodPurchaseList() {
           pageSize={pageSize}
           onPage={(value) => update('page', String(value))}
           onPageSize={(value) => update('size', String(value))}
+          showPageSize={false}
         />
       </div>
       {cancelling && (

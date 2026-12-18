@@ -45,6 +45,7 @@ const newPayload = {
   paymentMethod: 'admin_purchase',
   menuDetail: '2x Nasi Box',
   notes: '',
+  invoiceUrl: 'https://1drv.ms/f/contoh',
 };
 
 async function createAsPengaju() {

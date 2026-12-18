@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -32,16 +32,43 @@ async function addParticipants(user: ReturnType<typeof userEvent.setup>, count: 
   }
 }
 
+// Radix Select dan Popover membutuhkan API pointer yang tidak ada di jsdom.
+Object.assign(HTMLElement.prototype, {
+  hasPointerCapture: () => false,
+  setPointerCapture: () => undefined,
+  releasePointerCapture: () => undefined,
+  scrollIntoView: () => undefined,
+});
+
+type User = ReturnType<typeof userEvent.setup>;
+// Memilih hari kerja pertama bernama `dayName` di kalender bulan berjalan (Kamis = hari kerja).
+async function pickDate(user: User, dayName = 'Kamis') {
+  await user.click(screen.getByLabelText('Tanggal kegiatan'));
+  const days = await screen.findAllByRole('button', {
+    name: (name) => name.includes(`${dayName},`),
+  });
+  await user.click(days[0]!);
+}
+// Jam diketik langsung; titik dua disisipkan otomatis ("0900" → "09:00").
+async function pickTime(user: User, label: 'Jam mulai' | 'Jam selesai', time: string) {
+  await user.type(screen.getByLabelText(label), time.replace(':', ''));
+}
+
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Nomor WA'), '081234567890');
   await user.type(screen.getByLabelText('Agenda kegiatan'), 'Rapat evaluasi');
-  fireEvent.change(screen.getByLabelText('Tanggal kegiatan'), { target: { value: '2026-12-17' } });
-  fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '09:00' } });
-  fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '11:00' } });
+  await pickDate(user);
+  await pickTime(user, 'Jam mulai', '09:00');
+  await pickTime(user, 'Jam selesai', '11:00');
   await user.type(screen.getByLabelText('Nama peserta 1'), 'Ani');
   await addParticipants(user, 1);
   await user.type(screen.getByLabelText('Nama peserta 2'), 'Budi');
   await user.type(screen.getByLabelText('Pilihan menu dan tempat'), '2x Nasi Box');
+  await user.type(screen.getByLabelText('Link invoice'), 'https://1drv.ms/f/invoice');
+  await user.upload(
+    screen.getByLabelText('Dokumentasi (PDF)'),
+    new File(['%PDF-1.4'], 'dokumentasi.pdf', { type: 'application/pdf' }),
+  );
 }
 
 describe('splitPastedNames', () => {
@@ -51,6 +78,111 @@ describe('splitPastedNames', () => {
 });
 
 describe('form pengajuan makanan', () => {
+  it('tombol Kirim pengajuan dan Batal berada di dalam kartu Ringkasan pagu, tanpa baris total di bawah form', async () => {
+    await renderForm();
+    await screen.findByLabelText('Agenda kegiatan');
+    expect(within(summary()).getByRole('button', { name: 'Kirim pengajuan' })).toBeVisible();
+    expect(within(summary()).getByRole('link', { name: 'Batal' })).toBeVisible();
+    expect(screen.getAllByLabelText('Total pagu')).toHaveLength(1);
+  });
+
+  it('jam diketik langsung, dilengkapi otomatis, dan sejajar dengan tanggal dalam satu kolom', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    const start = await screen.findByLabelText('Jam mulai');
+    expect(start).toHaveAttribute('type', 'text');
+    await user.type(start, '930');
+    expect(start).toHaveValue('09:30');
+    await user.clear(start);
+    await user.type(start, '1');
+    await user.tab();
+    expect(start).toHaveValue('01:00');
+    expect(start.parentElement).toBe(screen.getByLabelText('Tanggal kegiatan').parentElement);
+  });
+
+  it('setelah jam mulai lengkap, fokus pindah ke jam selesai; Backspace pada kolom kosong kembali', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    const start = await screen.findByLabelText('Jam mulai');
+    const end = screen.getByLabelText('Jam selesai');
+    await user.type(start, '0900');
+    expect(end).toHaveFocus();
+    await user.keyboard('1100');
+    expect(end).toHaveValue('11:00');
+    await user.clear(end);
+    await user.keyboard('{Backspace}');
+    expect(start).toHaveFocus();
+  });
+
+  it('tidak berpindah fokus saat jam mulai belum valid', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    const start = await screen.findByLabelText('Jam mulai');
+    await user.type(start, '2575');
+    expect(start).toHaveFocus();
+  });
+
+  it('link invoice dan dokumentasi wajib diisi sebelum pengajuan dikirim', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    await user.click(await screen.findByRole('button', { name: 'Kirim pengajuan' }));
+    expect(await screen.findByText('Link invoice wajib diisi.')).toBeVisible();
+    expect(screen.getByText('Unggah dokumentasi dalam bentuk PDF.')).toBeVisible();
+    expect(screen.getByLabelText('Link invoice')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Dokumentasi (PDF)')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('menolak link invoice non-HTTPS dan dokumentasi bukan PDF di form', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    await renderForm();
+    await user.type(await screen.findByLabelText('Link invoice'), 'http://contoh.id/invoice');
+    await user.upload(
+      screen.getByLabelText('Dokumentasi (PDF)'),
+      new File(['x'], 'foto.png', { type: 'image/png' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
+    expect(
+      await screen.findByText('Gunakan tautan HTTPS, misalnya link folder OneDrive.'),
+    ).toBeVisible();
+    expect(screen.getByText('Dokumentasi harus berupa file PDF.')).toBeVisible();
+  });
+
+  it('tidak lagi menampilkan kolom Project lain', async () => {
+    await renderForm();
+    await screen.findByLabelText('Agenda kegiatan');
+    expect(screen.queryByLabelText(/Project lain/)).not.toBeInTheDocument();
+  });
+
+  it('kalender tanggal terbuka sebagai popover seukuran kalender, bukan sheet layar penuh', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    await user.click(await screen.findByLabelText('Tanggal kegiatan'));
+    const popover = await screen.findByRole('dialog', { name: 'Pilih tanggal kegiatan' });
+    expect(popover.className).toContain('w-auto');
+  });
+
+  it('tidak menampilkan deskripsi di bawah pilihan sistem pembayaran', async () => {
+    await renderForm();
+    await screen.findByLabelText('Agenda kegiatan');
+    expect(screen.queryByText(/Dibayar sendiri dulu/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Admin yang membelikan menu/)).not.toBeInTheDocument();
+  });
+
+  it('tidak menampilkan contoh nomor WA di bawah kolom Nomor WA', async () => {
+    await renderForm();
+    await screen.findByLabelText('Nomor WA');
+    expect(screen.queryByText('Contoh: 081234567890')).not.toBeInTheDocument();
+  });
+
+  it('memilih jenis pengajuan lewat pilihan berwarna dan memunculkan kolom Lainnya', async () => {
+    const user = userEvent.setup();
+    await renderForm();
+    expect(await screen.findByRole('radio', { name: 'Rapat' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Lainnya' }));
+    expect(screen.getByRole('radio', { name: 'Lainnya' })).toBeChecked();
+    expect(screen.getByLabelText('Jenis pengajuan lainnya')).toBeVisible();
+  });
+
   it('menjelaskan fitur belum tersedia saat kebijakan 404 dan menawarkan Coba lagi', async () => {
     apiServer.use(
       http.get('*/api/v1/food-purchases/policy', () =>
@@ -137,11 +269,9 @@ describe('form pengajuan makanan', () => {
     const user = userEvent.setup();
     await renderForm();
     await user.type(screen.getByLabelText('Agenda kegiatan'), 'Rapat pagi');
-    fireEvent.change(screen.getByLabelText('Tanggal kegiatan'), {
-      target: { value: '2026-12-17' },
-    });
-    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '07:00' } });
-    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '09:00' } });
+    await pickDate(user);
+    await pickTime(user, 'Jam mulai', '07:00');
+    await pickTime(user, 'Jam selesai', '09:00');
     await user.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
     const start = screen.getByLabelText('Jam mulai');
     expect(start).toHaveAttribute('aria-invalid', 'true');
@@ -176,6 +306,7 @@ describe('form pengajuan makanan', () => {
     await user.click(screen.getByRole('button', { name: 'Kirim pengajuan' }));
     await waitFor(() => expect(window.location.pathname).toBe('/food-purchases/food-new'));
     expect(body.picPhone).toBe('6281234567890');
+    expect(body.invoiceUrl).toBe('https://1drv.ms/f/invoice');
     expect(body.paymentMethod).toBe('admin_purchase');
     expect(body).not.toHaveProperty('accountNumber');
     expect(body.participants).toEqual(['Ani', 'Budi']);
@@ -208,6 +339,11 @@ describe('form pengajuan makanan', () => {
     const agenda = await screen.findByLabelText('Agenda kegiatan');
     expect((agenda as HTMLInputElement).value).toContain('Rapat koordinasi');
     await user.type(agenda, ' baru');
+    await user.type(screen.getByLabelText('Link invoice'), 'https://1drv.ms/f/invoice');
+    await user.upload(
+      screen.getByLabelText('Dokumentasi (PDF)'),
+      new File(['%PDF-1.4'], 'dokumentasi.pdf', { type: 'application/pdf' }),
+    );
     await user.click(screen.getByRole('button', { name: 'Simpan perubahan' }));
     await waitFor(() => expect(body.revision).toBe(0));
     expect(String(body.agenda)).toMatch(/ baru$/);

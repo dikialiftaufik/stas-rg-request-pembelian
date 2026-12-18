@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { FormSelect } from '@/components/ui/form-select';
 import { IntegerInput } from '@/components/ui/integer-input';
 import { ApiError } from '@/lib/api-client';
 import { fetchResearchTypesApi } from '../research-types/api';
@@ -16,9 +15,13 @@ import { formatMoney } from '../demo/model';
 import { useDemo } from '../demo/use-demo';
 import dashboard from '../dashboard/dashboard.module.css';
 import styles from './food-purchases.module.css';
-import { foodCategoryLabels } from './labels';
 import { ParticipantsField } from './participants-field';
 import { PaymentFields } from './payment-fields';
+import { CategoryPicker } from './category-choice';
+import { DocumentationField } from './documentation-field';
+import { ScheduleField } from './schedule-field';
+
+const FORM_ID = 'food-purchase-form';
 import { ProjectSelect } from './project-select';
 import { computeTotals } from './rules';
 import type { FoodPolicy } from './rules';
@@ -54,6 +57,8 @@ function initialValues(
       accountHolder: '',
       menuDetail: '',
       notes: '',
+      invoiceUrl: '',
+      documentation: null,
     };
   }
   return {
@@ -76,6 +81,8 @@ function initialValues(
     accountHolder: detail.accountHolder ?? '',
     menuDetail: detail.menuDetail ?? '',
     notes: detail.notes,
+    invoiceUrl: detail.invoiceUrl,
+    documentation: null,
   };
 }
 
@@ -91,9 +98,11 @@ function FoodForm({
   const { user } = useDemo();
   const navigate = useNavigate();
   const { back } = useRecordNavigation('/food-purchases');
-  const { create, update } = useFoodPurchaseMutations();
+  const { create, update, uploadDocumentation } = useFoodPurchaseMutations();
   const form = useForm<FoodFormValues>({
-    resolver: zodResolver(createFoodFormSchema(policy)),
+    resolver: zodResolver(
+      createFoodFormSchema(policy, { hasDocumentation: Boolean(detail?.documentation) }),
+    ),
     shouldFocusError: false,
     defaultValues: initialValues(detail, user ?? { name: '', researchIds: [] }),
   });
@@ -113,6 +122,11 @@ function FoodForm({
     useWatch({ control, name: 'category' }),
     useWatch({ control, name: 'researchIds' }),
   ];
+  // Hanya satu project: tidak perlu memilih, langsung dipakai.
+  const onlyProjectId = projects.length === 1 ? projects[0]?.id : undefined;
+  useEffect(() => {
+    if (onlyProjectId) setValue('researchIds', [onlyProjectId]);
+  }, [onlyProjectId, setValue]);
   const participantCount = participants.length;
   // Jumlah pagu mengikuti jumlah peserta sampai Pengaju mengubahnya sendiri (A7).
   const mealTouched = useRef(detail ? detail.mealCount !== detail.participants.length : false);
@@ -135,7 +149,21 @@ function FoodForm({
         const saved = detail
           ? await update.mutateAsync({ id: detail.id, payload, revision: detail.revision })
           : await create.mutateAsync(payload);
-        toast.success(detail ? 'Pengajuan berhasil diperbarui.' : 'Pengajuan berhasil dikirim.');
+        let uploadFailed = false;
+        if (input.documentation) {
+          try {
+            await uploadDocumentation.mutateAsync({ id: saved.id, file: input.documentation });
+          } catch {
+            uploadFailed = true;
+          }
+        }
+        if (uploadFailed) {
+          toast.error(
+            'Pengajuan tersimpan, tetapi dokumentasi gagal diunggah. Unggah ulang dari halaman detail.',
+          );
+        } else {
+          toast.success(detail ? 'Pengajuan berhasil diperbarui.' : 'Pengajuan berhasil dikirim.');
+        }
         markSaved();
         void navigate(`/food-purchases/${saved.id}`);
       } catch (error) {
@@ -152,6 +180,7 @@ function FoodForm({
     (issues) => {
       const first = Object.keys(issues)[0] as keyof FoodFormValues | undefined;
       if (first === 'participants') setFocus('participants.0.name');
+      else if (first === 'documentation') document.getElementById('food-documentation')?.focus();
       else if (first && first !== 'researchIds') setFocus(first);
     },
   );
@@ -162,32 +191,55 @@ function FoodForm({
       section="Pembelian Makanan"
       back={back}
       aside={
-        <RecordCard title="Ringkasan pagu" description="Dihitung dari jumlah peserta dan tarif.">
-          <dl className={styles.summaryRows}>
-            <div>
-              <dt>Peserta</dt>
-              <dd>{participantCount} orang</dd>
+        <div className={styles.stickySummary}>
+          <RecordCard title="Ringkasan pagu" description="Dihitung dari jumlah peserta dan tarif.">
+            <dl className={styles.summaryRows}>
+              <div>
+                <dt>Peserta</dt>
+                <dd>{participantCount} orang</dd>
+              </div>
+              <div>
+                <dt>Pagu makan ({mealCount}×)</dt>
+                <dd>{formatMoney(totals.mealTotal)}</dd>
+              </div>
+              <div>
+                <dt>Snack/minum ({snackCount}×)</dt>
+                <dd>{formatMoney(totals.snackTotal)}</dd>
+              </div>
+            </dl>
+            <output className={dashboard.pageTotal} aria-live="polite" aria-label="Total pagu">
+              {formatMoney(totals.grandTotal)}
+            </output>
+            <p className={dashboard.hint}>
+              Tarif per orang: makan {formatMoney(policy.mealRate)}, snack/minum{' '}
+              {formatMoney(policy.snackRate)}.
+            </p>
+            <div className={styles.summaryActions}>
+              <Link className={dashboard.secondaryButton} to={back}>
+                Batal
+              </Link>
+              <button
+                type="submit"
+                form={FORM_ID}
+                className={dashboard.primaryButton}
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+              >
+                {isSubmitting
+                  ? detail
+                    ? 'Menyimpan…'
+                    : 'Mengirim…'
+                  : detail
+                    ? 'Simpan perubahan'
+                    : 'Kirim pengajuan'}
+              </button>
             </div>
-            <div>
-              <dt>Pagu makan ({mealCount}×)</dt>
-              <dd>{formatMoney(totals.mealTotal)}</dd>
-            </div>
-            <div>
-              <dt>Snack/minum ({snackCount}×)</dt>
-              <dd>{formatMoney(totals.snackTotal)}</dd>
-            </div>
-          </dl>
-          <output className={dashboard.pageTotal} aria-live="polite" aria-label="Total pagu">
-            {formatMoney(totals.grandTotal)}
-          </output>
-          <p className={dashboard.hint}>
-            Tarif per orang: makan {formatMoney(policy.mealRate)}, snack/minum{' '}
-            {formatMoney(policy.snackRate)}.
-          </p>
-        </RecordCard>
+          </RecordCard>
+        </div>
       }
     >
       <form
+        id={FORM_ID}
         noValidate
         autoComplete="off"
         className={styles.formStack}
@@ -196,32 +248,33 @@ function FoodForm({
         <RecordCard title="Kegiatan">
           <div className={dashboard.formGrid}>
             <div className={dashboard.fullField}>
-              <Controller
-                control={control}
-                name="researchIds"
-                render={({ field }) => (
-                  <ProjectSelect
-                    options={projects}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    error={errors.researchIds?.message}
+              {projects.length === 1 ? (
+                <fieldset className={dashboard.fieldset}>
+                  <legend>Project</legend>
+                  <span className={styles.projectStatic}>{projects[0]?.name}</span>
+                </fieldset>
+              ) : (
+                <>
+                  <Controller
+                    control={control}
+                    name="researchIds"
+                    render={({ field }) => (
+                      <ProjectSelect
+                        options={projects}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        error={errors.researchIds?.message}
+                      />
+                    )}
                   />
-                )}
-              />
-              {researchIds.length === 0 && !errors.researchIds && (
-                <p className={dashboard.hint}>Pilih project yang terkait dengan kegiatan ini.</p>
+                  {researchIds.length === 0 && !errors.researchIds && (
+                    <p className={dashboard.hint}>
+                      Pilih project yang terkait dengan kegiatan ini.
+                    </p>
+                  )}
+                </>
               )}
             </div>
-            <Field
-              id="food-other-project"
-              label="Project lain (opsional)"
-              error={errors.otherProjectName?.message}
-            >
-              <input
-                {...register('otherProjectName')}
-                {...fieldAttributes('food-other-project', errors.otherProjectName?.message)}
-              />
-            </Field>
             <Field id="food-pic" label="Nama pengaju (PIC)" error={errors.picName?.message}>
               <input
                 {...register('picName')}
@@ -229,12 +282,7 @@ function FoodForm({
                 autoComplete="name"
               />
             </Field>
-            <Field
-              id="food-phone"
-              label="Nomor WA"
-              error={errors.picPhone?.message}
-              hint="Contoh: 081234567890"
-            >
+            <Field id="food-phone" label="Nomor WA" error={errors.picPhone?.message}>
               <input
                 {...register('picPhone')}
                 {...fieldAttributes('food-phone', errors.picPhone?.message)}
@@ -243,17 +291,19 @@ function FoodForm({
                 autoComplete="tel"
               />
             </Field>
-            <Field id="food-category" label="Jenis pengajuan" error={errors.category?.message}>
-              <FormSelect
+            <div className={dashboard.fullField}>
+              <Controller
                 control={control}
                 name="category"
-                id="food-category"
-                options={Object.entries(foodCategoryLabels).map(([value, label]) => ({
-                  value,
-                  label,
-                }))}
+                render={({ field }) => (
+                  <CategoryPicker
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    error={errors.category?.message}
+                  />
+                )}
               />
-            </Field>
+            </div>
             {category === 'other' && (
               <Field
                 id="food-category-other"
@@ -274,28 +324,8 @@ function FoodForm({
                 />
               </Field>
             </div>
-            <div className={styles.timeGrid}>
-              <Field id="food-date" label="Tanggal kegiatan" error={errors.eventDate?.message}>
-                <input
-                  type="date"
-                  {...register('eventDate')}
-                  {...fieldAttributes('food-date', errors.eventDate?.message)}
-                />
-              </Field>
-              <Field id="food-start" label="Jam mulai" error={errors.startTime?.message}>
-                <input
-                  type="time"
-                  {...register('startTime')}
-                  {...fieldAttributes('food-start', errors.startTime?.message)}
-                />
-              </Field>
-              <Field id="food-end" label="Jam selesai" error={errors.endTime?.message}>
-                <input
-                  type="time"
-                  {...register('endTime')}
-                  {...fieldAttributes('food-end', errors.endTime?.message)}
-                />
-              </Field>
+            <div className={dashboard.fullField}>
+              <ScheduleField control={control} errors={errors} />
             </div>
           </div>
         </RecordCard>
@@ -364,6 +394,41 @@ function FoodForm({
           </FormProvider>
         </RecordCard>
 
+        <RecordCard
+          title="Invoice dan dokumentasi"
+          description="Wajib dilampirkan saat mengajukan."
+        >
+          <div className={dashboard.formGrid}>
+            <Field
+              id="food-invoice"
+              label="Link invoice"
+              error={errors.invoiceUrl?.message}
+              hint="Tempel link folder OneDrive atau Google Drive yang berisi invoice."
+            >
+              <input
+                {...register('invoiceUrl')}
+                {...fieldAttributes('food-invoice', errors.invoiceUrl?.message)}
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                placeholder="https://"
+              />
+            </Field>
+            <Controller
+              control={control}
+              name="documentation"
+              render={({ field }) => (
+                <DocumentationField
+                  file={field.value}
+                  existingName={detail?.documentation?.fileName}
+                  error={errors.documentation?.message}
+                  onFile={(file) => field.onChange(file)}
+                />
+              )}
+            />
+          </div>
+        </RecordCard>
+
         <RecordCard title="Catatan">
           <Field
             id="food-notes"
@@ -383,31 +448,6 @@ function FoodForm({
             {errors.root.message}
           </p>
         )}
-        <div className={styles.footerBar}>
-          <div className={styles.footerTotal}>
-            <span>Total pagu</span>
-            <strong>{formatMoney(totals.grandTotal)}</strong>
-          </div>
-          <div className={styles.footerActions}>
-            <Link className={dashboard.secondaryButton} to={back}>
-              Batal
-            </Link>
-            <button
-              type="submit"
-              className={dashboard.primaryButton}
-              disabled={isSubmitting}
-              aria-busy={isSubmitting}
-            >
-              {isSubmitting
-                ? detail
-                  ? 'Menyimpan…'
-                  : 'Mengirim…'
-                : detail
-                  ? 'Simpan perubahan'
-                  : 'Kirim pengajuan'}
-            </button>
-          </div>
-        </div>
       </form>
       {guard}
     </RecordPage>

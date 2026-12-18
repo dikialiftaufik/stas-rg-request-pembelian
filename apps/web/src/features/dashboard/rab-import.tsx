@@ -90,15 +90,11 @@ export function RabImporter({
       syncResearchTypesFromServer(researchQuery.data.data);
     }
   }, [researchQuery.data]);
-  const [researchId, setResearchId] = useState(data.research[0]?.id ?? '');
-  useEffect(() => {
-    if (
-      data.research.length > 0 &&
-      (!researchId || !data.research.some((item) => item.id === researchId))
-    ) {
-      setResearchId(data.research[0]?.id ?? '');
-    }
-  }, [data.research, researchId]);
+  const [pickedResearchId, setResearchId] = useState('');
+  // Project pertama dipakai selama belum ada pilihan yang masih tersedia.
+  const researchId = data.research.some((item) => item.id === pickedResearchId)
+    ? pickedResearchId
+    : (data.research[0]?.id ?? '');
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [pdf, setPdf] = useState<Blob | null>(null);
@@ -464,10 +460,15 @@ export function RabImporter({
                         <td>
                           <IntegerInput
                             aria-label={`Jumlah baris ${number}`}
-                            value={Number.isFinite(row.values.quantity) ? row.values.quantity : null}
+                            value={
+                              Number.isFinite(row.values.quantity) ? row.values.quantity : null
+                            }
                             disabled={saving}
                             onValueChange={(value) =>
-                              updateRow(row.id, (old) => ({ ...old, quantity: value ?? Number.NaN }))
+                              updateRow(row.id, (old) => ({
+                                ...old,
+                                quantity: value ?? Number.NaN,
+                              }))
                             }
                           />
                         </td>
