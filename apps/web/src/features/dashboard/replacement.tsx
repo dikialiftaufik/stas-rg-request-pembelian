@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/ui/field';
+import { MoneyInput } from '@/components/ui/money-input';
 import { useDemo } from '../demo/use-demo';
 import { scopedRequests, syncSingleRequestFromServer } from '../demo/store';
 import {
@@ -301,11 +302,11 @@ function ReplacementEditor({ request }: { request: DemoRequest }) {
                 />
               </Field>
               <Field id="replacement-price" label="Harga satuan pengganti (Rp)">
-                <input
+                <MoneyInput
                   id="replacement-price"
-                  inputMode="decimal"
                   value={price}
-                  onInput={(e) => setPrice(e.currentTarget.value)}
+                  onValueChange={setPrice}
+                  placeholder="Contoh: 1.250.000"
                   required
                 />
               </Field>

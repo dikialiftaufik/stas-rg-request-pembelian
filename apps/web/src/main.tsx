@@ -13,6 +13,11 @@ async function bootstrap() {
   if (import.meta.env.DEV && clientEnvironment.enableMocks) {
     const { worker } = await import('./mocks/browser');
     await worker.start({ onUnhandledFrame: 'bypass' });
+  } else if (clientEnvironment.mockFoodPurchases) {
+    // Juga di produksi: Pembelian Makanan belum punya backend. Memakai pembungkus fetch,
+    // bukan service worker, agar tidak bergantung pada registrasi worker atau HTTPS.
+    const { installFoodPurchaseMocks } = await import('./mocks/food-fetch-shim');
+    installFoodPurchaseMocks();
   }
 
   const root = document.getElementById('root');

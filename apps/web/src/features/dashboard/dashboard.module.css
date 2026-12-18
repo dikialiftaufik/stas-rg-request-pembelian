@@ -566,10 +566,15 @@
   position: sticky;
   right: 0;
   z-index: 1;
-  width: 88px;
+  /* Lebar mengikuti isi (tombol teks + ikon) agar tidak meluap menimpa kolom di kirinya. */
+  width: 1%;
   min-width: 88px;
+  max-width: none;
   border-left: 1px solid #e8ede5;
+  /* Bayangan tipis menandakan ada isi tabel yang bergulir di bawah kolom Aksi. */
+  box-shadow: -6px 0 6px -6px rgb(31 42 28 / 14%);
   text-align: center;
+  white-space: nowrap;
   padding-inline: 8px;
 }
 .table th:last-child {
@@ -617,8 +622,8 @@
 .rowActions {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: flex-end;
+  gap: 4px;
 }
 .statusBadge,
 .roleBadge {
@@ -2286,8 +2291,31 @@
 .reviewMarker {
   margin-top: 6px;
 }
+.table .statusCell {
+  min-width: 150px;
+}
+.table .submissionCell {
+  min-width: 150px;
+}
+/* Penanda mengikuti bentuk lencana status (sudut 5 px, huruf kecil), satu baris, bukan pil yang membungkus. */
 .reviewMarker [data-slot='badge'] {
-  white-space: normal;
+  height: auto;
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: var(--ui-sage);
+  color: var(--ui-primary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Nilai kosong ("Belum ada", "—") dibuat redup agar data nyata lebih menonjol. */
+.emptyValue {
+  color: var(--ui-muted);
+}
+.rowActions .secondaryButton {
+  min-height: var(--ui-control-sm);
+  padding: 4px 12px;
+  white-space: nowrap;
 }
 .reviewGuidance {
   border-left: 3px solid var(--ui-primary);

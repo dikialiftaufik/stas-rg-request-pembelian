@@ -164,7 +164,7 @@ test('XLSX multi-sheet mempertahankan angka numerik dan pembatalan tidak menyimp
   await page.getByRole('option', { name: 'Kedua (1 barang)' }).click();
   await page.getByRole('button', { name: 'Tinjau barang' }).click();
   await expect(page.getByLabel('Nama barang baris 1')).toHaveValue('Barang Kedua');
-  await expect(page.getByLabel('Harga satuan baris 1')).toHaveValue('1250.5');
+  await expect(page.getByLabel('Harga satuan baris 1')).toHaveValue('1.250,5');
   await page.getByRole('button', { name: 'Batal impor' }).click();
   await page.getByRole('button', { name: 'Tinggalkan perubahan', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

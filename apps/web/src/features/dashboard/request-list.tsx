@@ -299,7 +299,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                     {request.quantity} {request.unit}
                   </td>
                   <td className={styles.money}>{formatMoney(requestTotal(request))}</td>
-                  <td>
+                  <td className={styles.statusCell}>
                     <StatusBadge status={request.status} />
                     {['propose', 'review'].includes(
                       replacementTaskForActor(request, user) ?? '',
@@ -313,7 +313,9 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                   <td>
                     <InvoiceCell request={request} />
                   </td>
-                  <td className={styles.invoiceNumber}>
+                  <td
+                    className={`${styles.invoiceNumber} ${request.invoice?.number ? '' : styles.emptyValue}`}
+                  >
                     {request.invoice?.number ??
                       (request.invoice ? 'Belum dilengkapi' : 'Belum ada')}
                   </td>
@@ -322,6 +324,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                       formatMoney(request.invoice.amount)
                     ) : (
                       <span
+                        className={styles.emptyValue}
                         aria-label={
                           request.invoice ? 'Total invoice belum dilengkapi' : 'Belum ada invoice'
                         }
@@ -343,7 +346,7 @@ export function RequestList({ recent = false }: { recent?: boolean }) {
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className={styles.submissionCell}>
                     <SubmissionStatusCell request={request} />
                   </td>
                   <td>

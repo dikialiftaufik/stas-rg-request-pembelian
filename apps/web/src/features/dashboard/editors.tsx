@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FormSelect } from '@/components/ui/form-select';
 import { ThemedSelect } from '@/components/ui/themed-select';
+import { IntegerInput } from '@/components/ui/integer-input';
+import { MoneyInput } from '@/components/ui/money-input';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -485,18 +487,20 @@ export function RequestEditor({
                   }
                 : {})}
             >
-              <input
-                {...register('quantity', { valueAsNumber: true })}
-                {...fieldAttributes('request-quantity', errors.quantity?.message)}
-                type="number"
-                min={1}
-                max={
-                  !request && sourceMode === 'rab' && selectedRabRemaining !== undefined && selectedRabRemaining > 0
-                    ? selectedRabRemaining
-                    : undefined
-                }
-                step={1}
-                required
+              <Controller
+                control={control}
+                name="quantity"
+                render={({ field }) => (
+                  <IntegerInput
+                    {...fieldAttributes('request-quantity', errors.quantity?.message)}
+                    name={field.name}
+                    ref={field.ref}
+                    value={Number.isNaN(field.value) ? null : field.value}
+                    onValueChange={(next) => field.onChange(next ?? Number.NaN)}
+                    onBlur={field.onBlur}
+                    required
+                  />
+                )}
               />
               {!request &&
                 sourceMode === 'rab' &&
@@ -526,13 +530,22 @@ export function RequestEditor({
               />
             </Field>
             <Field id="request-price" label="Harga satuan (Rp)" error={errors.unitPrice?.message}>
-              <input
-                {...register('unitPrice')}
-                readOnly={!!request && request.status !== 'pending_review'}
-                {...fieldAttributes('request-price', errors.unitPrice?.message)}
-                inputMode="decimal"
-                placeholder="Contoh: 1250000"
-                required
+              <Controller
+                control={control}
+                name="unitPrice"
+                render={({ field }) => (
+                  <MoneyInput
+                    {...fieldAttributes('request-price', errors.unitPrice?.message)}
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    readOnly={!!request && request.status !== 'pending_review'}
+                    placeholder="Contoh: 1.250.000"
+                    required
+                  />
+                )}
               />
             </Field>
             <Field
@@ -865,11 +878,12 @@ export function ResearchEditor({
   const {
     register,
     handleSubmit,
+    control,
     setError,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ResearchInput>({
     resolver: zodResolver(researchInputSchema),
-    defaultValues: research ?? { name: '', description: '', allocated: '0' },
+    defaultValues: research ?? { name: '', description: '', allocated: '' },
   });
   const { guard, markSaved } = useUnsavedChanges(isDirty);
   const { back } = useRecordNavigation('/research-types');
@@ -926,11 +940,21 @@ export function ResearchEditor({
               label="Alokasi dana (Rp)"
               error={errors.allocated?.message}
             >
-              <input
-                {...register('allocated')}
-                {...fieldAttributes('research-allocation', errors.allocated?.message)}
-                inputMode="decimal"
-                required
+              <Controller
+                control={control}
+                name="allocated"
+                render={({ field }) => (
+                  <MoneyInput
+                    {...fieldAttributes('research-allocation', errors.allocated?.message)}
+                    name={field.name}
+                    ref={field.ref}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onBlur={field.onBlur}
+                    placeholder="Contoh: 50.000.000"
+                    required
+                  />
+                )}
               />
             </Field>
             <div className={styles.fullField}>

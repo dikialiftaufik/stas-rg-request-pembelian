@@ -53,11 +53,11 @@ Alur utama: **Menunggu Persetujuan → Disetujui → Sudah Dipesan → Dalam Pen
 
 ### Format dan integritas
 
-Rupiah `Rp 1.250.000`, nominal rata kanan dengan angka tabular; jumlah bilangan bulat positif dan satuan terlihat. Perhitungan memakai Decimal, data nominal string hingga dua desimal; pembulatan tampilan tidak mengubah data asli. Tanggal memakai `id-ID`, `Asia/Jakarta`; nomor invoice dan NIP/NIM tetap teks agar nol awal/slash utuh. Bedakan **nol, kosong, belum dimuat, gagal, dan tidak dapat diakses**.
+Rupiah `Rp 1.250.000`, nominal rata kanan dengan angka tabular; kolom input nominal/jumlah memakai `MoneyInput`/`IntegerInput` (titik ribuan otomatis, kolom baru kosong tanpa `0` bawaan, nilai kanonik tanpa pemisah ribuan); jumlah bilangan bulat positif dan satuan terlihat. Perhitungan memakai Decimal, data nominal string hingga dua desimal; pembulatan tampilan tidak mengubah data asli. Tanggal memakai `id-ID`, `Asia/Jakarta`; nomor invoice dan NIP/NIM tetap teks agar nol awal/slash utuh. Bedakan **nol, kosong, belum dimuat, gagal, dan tidak dapat diakses**.
 
 ## 3. Struktur halaman dan informasi
 
-Navigasi utama: **Dashboard**, **Pembelian Barang**; Admin juga **Manajemen Pengguna** dan **Jenis Riset**. RAB adalah tab dalam Pembelian Barang. Topbar menyediakan notifikasi/profil; Keluar mudah ditemukan. Login `/`, publik `/tentang`, profil `/profile`, notifikasi `/notifications`.
+Navigasi utama: **Dashboard**, **Pembelian Barang**, **Pembelian Makanan** (`/food-purchases`: daftar, form, detail; Pengaju mengajukan, Admin meninjau); Admin juga **Manajemen Pengguna** dan **Jenis Riset**. RAB adalah tab dalam Pembelian Barang. Topbar menyediakan notifikasi/profil; Keluar mudah ditemukan. Login `/`, publik `/tentang`, profil `/profile`, notifikasi `/notifications`.
 
 | Area                | Rute dan isi penting                                                                                                                                                                                                                                                                      |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -226,18 +226,41 @@ export function PageHeading({
   );
 }
 
+export function PageSizeControl({
+  pageSize,
+  onPageSize,
+}: {
+  pageSize: number;
+  onPageSize: (size: number) => void;
+}) {
+  return (
+    <div className={styles.pageSize}>
+      <span>Tampilkan</span>
+      <ThemedSelect
+        label="Tampilkan"
+        value={String(pageSize)}
+        onValueChange={(value) => onPageSize(Number(value))}
+        options={[5, 10, 20].map((size) => ({ value: String(size), label: String(size) }))}
+      />
+    </div>
+  );
+}
+
 export function Pagination({
   count,
   page,
   pageSize,
   onPage,
   onPageSize,
+  showPageSize = true,
 }: {
   count: number;
   page: number;
   pageSize: number;
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
+  /** false bila pemilih jumlah baris ditampilkan di tempat lain (mis. di atas tabel). */
+  showPageSize?: boolean;
 }) {
   const pages = Math.max(1, Math.ceil(count / pageSize));
   return (
@@ -247,15 +270,7 @@ export function Pagination({
         {count} data
       </span>
       <div className={styles.paginationControls}>
-        <div className={styles.pageSize}>
-          <span>Tampilkan</span>
-          <ThemedSelect
-            label="Tampilkan"
-            value={String(pageSize)}
-            onValueChange={(value) => onPageSize(Number(value))}
-            options={[5, 10, 20].map((size) => ({ value: String(size), label: String(size) }))}
-          />
-        </div>
+        {showPageSize && <PageSizeControl pageSize={pageSize} onPageSize={onPageSize} />}
         <span>
           Halaman {page} dari {pages}
         </span>

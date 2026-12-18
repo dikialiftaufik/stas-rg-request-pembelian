@@ -5,6 +5,7 @@ import { resetDemoState } from '../features/demo/store';
 import type * as SeedModule from '../features/demo/seed';
 import { authSession } from '../features/auth/auth-provider';
 import { apiServer, testApi } from './api-server';
+import { resetFoodPurchaseMocks } from '../mocks/food-purchases';
 
 // Legacy domain tests use deterministic fixtures; live startup keeps an empty API cache.
 vi.mock('../features/demo/seed', async (importOriginal) => {
@@ -24,6 +25,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
   sessionStorage.clear();
   resetDemoState();
+  resetFoodPurchaseMocks();
 });
 Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
   configurable: true,

@@ -123,7 +123,10 @@ export type FulfillmentInfo = z.infer<typeof fulfillmentSchema>;
 export type FulfillmentInput = z.infer<typeof fulfillmentInputSchema>;
 export const rabItemInputSchema = z.object({
   name: z.string().trim().min(1, 'Nama barang wajib diisi.'),
-  quantity: z.number().int('Jumlah harus bilangan bulat.').positive('Jumlah minimal satu.'),
+  quantity: z
+    .number({ error: 'Jumlah wajib diisi.' })
+    .int('Jumlah harus bilangan bulat.')
+    .positive('Jumlah minimal satu.'),
   unit: z.string().trim().min(1, 'Satuan wajib diisi.'),
   unitPrice: positiveMoneySchema,
   notes: z.string().trim(),
@@ -158,7 +161,10 @@ export const requestInputSchema = z.object({
   item: z.string().trim().min(1, 'Nama barang wajib diisi.'),
   unit: z.string().trim().min(1, 'Satuan wajib diisi.'),
   researchId: z.string().min(1, 'Riset perwakilan belum tersedia. Hubungi Admin.'),
-  quantity: z.number().int('Jumlah harus bilangan bulat.').min(1, 'Jumlah minimal satu.'),
+  quantity: z
+    .number({ error: 'Jumlah wajib diisi.' })
+    .int('Jumlah harus bilangan bulat.')
+    .min(1, 'Jumlah minimal satu.'),
   unitPrice: positiveMoneySchema,
   requiredDate: z.iso.date('Tanggal tidak valid.'),
   url: z.string().refine((value) => {
